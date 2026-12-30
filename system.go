@@ -147,15 +147,20 @@ func (files payload) state() (installState, error) {
 	return state, nil
 }
 
-// Never run the checkout under sudo. All privileged commands below use
-// fixed distribution tools. sudo handles authentication on the terminal.
-func administer(exe string, args ...string) error {
-	cmd := exec.Command("/usr/bin/sudo", append([]string{"--", exe}, args...)...)
+// Validate on the guest terminal once after consent. All actual work is
+// noninteractive so a password prompt cannot pause it after the last checks.
+// Never collect credentials or change the guest's authentication policy.
+func guestSudo(args ...string) error {
+	cmd := exec.Command("/usr/bin/sudo", args...)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Env = systemEnv()
 	return cmd.Run()
+}
+
+func administer(exe string, args ...string) error {
+	return guestSudo(append([]string{"-n", "--", exe}, args...)...)
 }
 
 type adminCommand func(string, ...string) error

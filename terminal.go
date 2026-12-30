@@ -219,9 +219,10 @@ var wordmark = []string{
 	"  █   █▄▄▄▀   █   █▀▄ █   █     █     ▀█ ",
 	"  █   █  ▀▄ ▄▄█▄▄ █  ▀█ ▄▄█▄▄   █      █ ",
 }
-var stages = []string{"INSPECT", "PACKAGE", "INSTALL", "DESKTOP", "VERIFY"}
+var stages = []string{"INSPECT", "NOQED", "PACKAGE", "INSTALL", "DESKTOP", "VERIFY"}
 var descriptions = []string{
 	"Check the platform, power, cooling and available space",
+	"Verify the five Noqed runtime protections before conversion",
 	"Assemble Trinity from the embedded workstation files",
 	"Register system identity, launchers and local tools",
 	"Activate the MATE theme and retain the current wallpaper",
@@ -273,7 +274,7 @@ func scene(phase, tick int, preview bool) page {
 	p.put(3, 13, ice, " TRISQUEL  12 ")
 	p.put(60, 13, gold, " TRINITY  0.1 ")
 	for i, stage := range stages {
-		col := 3 + i*15
+		col := 3 + i*12
 		prefix := fmt.Sprintf("%02d", i+1)
 		fg := steel
 		if i < phase {
@@ -289,7 +290,7 @@ func scene(phase, tick int, preview bool) page {
 	p.put(3, 16, edge, strings.Repeat("─", 70))
 	p.put(3, 16, gold, strings.Repeat("━", lit))
 	if phase < len(stages) {
-		p.put(3+lit+tick%13, 16, ice, "✦")
+		p.put(3+lit+tick%11, 16, ice, "✦")
 		p.center(18, ivory, descriptions[phase])
 	} else if preview {
 		p.center(18, gold, "Rehearsal complete. Your system has not changed.")

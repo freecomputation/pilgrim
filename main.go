@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial1"
+const version = "0.1~trial2"
 
 func run(args []string) int {
 	action := "plan"
@@ -61,7 +61,7 @@ func run(args []string) int {
 		t.preview()
 	case "plan":
 		fmt.Println("PILGRIM  /  TRINITY GNU/Linux  /  IN-PLACE READINESS")
-		r := inspect()
+		r, _ := readiness(trialGuest())
 		displayReport(t, r)
 		fmt.Println("Read-only assessment. No files or settings changed.")
 		if r.blocked() {

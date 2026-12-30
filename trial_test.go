@@ -217,7 +217,7 @@ func TestDesktopOnlyResumeDoesNotInstall(t *testing.T) {
 		if !checked || (err == nil) != (current == installed) {
 			t.Fatalf("state %d, error %v", current, err)
 		}
-		if strings.Contains(out.String(), descriptions[1]) || strings.Contains(out.String(), descriptions[2]) || strings.Contains(out.String(), "sudo") {
+		if strings.Contains(out.String(), descriptions[2]) || strings.Contains(out.String(), descriptions[3]) || strings.Contains(out.String(), "sudo") {
 			t.Fatal("claimed package work on a settings-only run")
 		}
 		if strings.Contains(out.String(), "Reusing the verified package") != (current == installed) {

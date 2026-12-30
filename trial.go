@@ -27,6 +27,10 @@ func confirm(r io.Reader) bool {
 	return err == nil && answer == "TRINITY TRIAL\n"
 }
 
+func needsAdmin(state installState, values runtimeValues) bool {
+	return state != installed || values.pending() != 0
+}
+
 func trial(t *term, graphics string) error {
 	if os.Getuid() == 0 || os.Geteuid() != os.Getuid() {
 		return errors.New("run Pilgrim as the ordinary desktop user")
@@ -38,7 +42,7 @@ func trial(t *term, graphics string) error {
 		return errors.New("open a terminal in the guest's own MATE desktop")
 	}
 	fmt.Fprintln(t.out, "PILGRIM  /  TRINITY GNU/Linux  /  DISPOSABLE GUEST TRIAL")
-	checks := inspect()
+	checks, profile := readiness(true)
 	displayReport(t, checks)
 	if checks.blocked() {
 		return errors.New("resolve all holds before starting the trial")
@@ -56,11 +60,18 @@ func trial(t *term, graphics string) error {
 	if err != nil {
 		return err
 	}
-	if state == installed && before.active() {
+	if state == installed && before.active() && profile.values.pending() == 0 {
 		fmt.Fprintln(t.out, "Trinity is already installed and verified. No changes made.")
 		return nil
 	}
 	fmt.Fprintln(t.out, "\nOnly continue on a disposable guest with a clean snapshot.")
+	if profile.values.pending() > 0 {
+		fmt.Fprintln(t.out, "Noqed will use sudo to raise the listed settings for this boot.")
+		fmt.Fprintln(t.out, "This can affect programs sharing temporary files or using fixed addresses.")
+	} else {
+		fmt.Fprintln(t.out, "Noqed will verify the five runtime settings. No change is needed.")
+	}
+	fmt.Fprintln(t.out, "Leave the firewall, services, startup policy and trusted references unchanged.")
 	if state == fresh {
 		fmt.Fprintln(t.out, "Preserve the vendor link as /etc/os-release.trisquel.")
 	} else if state == reserved {
@@ -72,7 +83,9 @@ func trial(t *term, graphics string) error {
 		fmt.Fprintln(t.out, "Install the local trial package with sudo. It includes this executable,")
 		fmt.Fprintln(t.out, "the Trinity identity, Workbench launcher, GTK, icons and window theme.")
 	}
-	fmt.Fprintln(t.out, "Apply the theme to this MATE account. Keep the existing wallpaper.")
+	if !before.active() {
+		fmt.Fprintln(t.out, "Apply the theme to this MATE account. Keep the existing wallpaper.")
+	}
 	fmt.Fprintln(t.out, "No upgrades, partition changes, kernel switch or automatic restart.")
 	fmt.Fprintln(t.out, "To recover, power off and restore your guest snapshot.")
 	fmt.Fprint(t.out, "\nType TRINITY TRIAL to proceed, or press Enter to cancel  ")
@@ -81,6 +94,12 @@ func trial(t *term, graphics string) error {
 		return nil
 	}
 
+	if needsAdmin(state, profile.values) {
+		fmt.Fprintln(t.out, "The guest's sudo program will handle authentication.")
+		if !trialGuest() || !mateSession() || guestSudo("-v") != nil {
+			return errors.New("guest authorization failed. No conversion started")
+		}
+	}
 	t.panel(0, false)
 	if !trialGuest() || !mateSession() {
 		return errors.New("the session changed. Start again")
@@ -89,7 +108,32 @@ func trial(t *term, graphics string) error {
 		displayReport(t, recheck)
 		return errors.New("a new hold was found")
 	}
-	if err := files.install(t, state, files.state, administer); err != nil {
+	t.panel(1, false)
+	t.previous = 0
+	if profile.values.pending() != 0 {
+		// Before a runtime repair, recheck the target that was approved.
+		current, err := files.state()
+		if err != nil {
+			return err
+		}
+		latest, err := readDesktop(setting, true)
+		if err != nil || latest != before || current != state {
+			return errors.New("the guest changed during confirmation. Review the plan again")
+		}
+		t.say(note, "Noqed", "Raising the listed runtime settings for this boot.")
+	}
+	if err := profile.prepare(guestProfile, func(src string) error { return applyNoqed(src, administer) }); err != nil {
+		return err
+	}
+	t.say(okLevel, "Noqed", "All five runtime settings verified before conversion.")
+	check := func() (installState, error) {
+		current, err := files.state()
+		if err != nil {
+			return fresh, err
+		}
+		return current, profile.verify(guestProfile)
+	}
+	if err := files.install(t, state, check, administer); err != nil {
 		return err
 	}
 	if state != installed {
@@ -97,12 +141,15 @@ func trial(t *term, graphics string) error {
 			return err
 		}
 	}
-	t.panel(3, false)
+	t.panel(4, false)
 	if err := activate(setting, before); err != nil {
 		return err
 	}
-	t.panel(4, false)
+	t.panel(5, false)
 	if err := files.verifySystem(); err != nil {
+		return err
+	}
+	if err := profile.verify(guestProfile); err != nil {
 		return err
 	}
 	if err := verifyDesktop(setting, &before); err != nil {
@@ -125,7 +172,7 @@ func trial(t *term, graphics string) error {
 func (files payload) install(t *term, state installState, check func() (installState, error), admin adminCommand) error {
 	deb := ""
 	if state != installed {
-		t.panel(1, false)
+		t.panel(2, false)
 		dir, err := os.MkdirTemp("/tmp", "pilgrim-")
 		if err != nil {
 			return errors.New("cannot create a private package staging directory")
@@ -135,7 +182,7 @@ func (files payload) install(t *term, state installState, check func() (installS
 		if err != nil {
 			return errors.New("cannot assemble the offline workstation package")
 		}
-		t.panel(2, false)
+		t.panel(3, false)
 	}
 	current, err := check()
 	if err != nil {
@@ -146,10 +193,9 @@ func (files payload) install(t *term, state installState, check func() (installS
 	}
 	t.previous = 0
 	if state == installed {
-		t.say(okLevel, "02-03/05", "Reusing the verified package. No build or reinstall.")
+		t.say(okLevel, "03-04/06", "Reusing the verified package. No build or reinstall.")
 		return nil
 	}
-	fmt.Fprintln(t.out, "The guest's sudo program will handle any password prompt.")
 	return register(admin, state, deb)
 }
 
@@ -169,6 +215,15 @@ func verify(t *term) error {
 		return err
 	}
 	t.say(okLevel, "Appearance", "Trinity GTK, icon and window themes active.")
+	// Verification remains read-only even after the installation media is gone.
+	current, err := readRuntime("/proc/sys")
+	if err != nil {
+		return err
+	}
+	if current.pending() != 0 {
+		return errors.New("runtime settings are below the Noqed profile. Review pilgrim plan")
+	}
+	t.say(okLevel, "Runtime", "Five live settings meet the Noqed profile for this boot.")
 	fmt.Fprintln(t.out, "Trinity GNU/Linux  /  Ecne workstation trial verified.")
 	return nil
 }
