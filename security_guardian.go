@@ -275,6 +275,32 @@ func (p protection) report() report {
 	return r
 }
 
+func earlierGuardianEvidence(root string) string {
+	// Describe fixed marker types only. Never open enrollment or service data.
+	categories := [len(previousGuardianLayout)]string{"program directory", "service entry", "state directory", "runtime marker", "system control file"}
+	var present, unknown []string
+	for i, marker := range previousGuardianLayout {
+		_, err := os.Lstat(filepath.Join(root, marker))
+		switch {
+		case err == nil:
+			present = append(present, categories[i])
+		case !errors.Is(err, os.ErrNotExist):
+			unknown = append(unknown, categories[i])
+		}
+	}
+	var parts []string
+	if len(present) > 0 {
+		parts = append(parts, "Earlier installation markers found ("+strings.Join(present, ", ")+").")
+	}
+	if len(unknown) > 0 {
+		parts = append(parts, "Cannot inspect earlier markers ("+strings.Join(unknown, ", ")+").")
+	}
+	if len(parts) == 0 {
+		parts = append(parts, "Earlier installation markers changed during inspection.")
+	}
+	return strings.Join(parts, " ") + " Preserve the original build and references."
+}
+
 func readiness(guest bool) (report, protection) {
 	r := inspect()
 	if r.blocked() {
@@ -282,7 +308,11 @@ func readiness(guest bool) (report, protection) {
 	}
 	profile, err := assessGuardian(guest)
 	if err != nil {
-		return append(r, finding{hold, "security-guardian", err.Error()}), protection{}
+		reason := err.Error()
+		if !guest && err == errGuardianPrevious {
+			reason = earlierGuardianEvidence("/")
+		}
+		return append(r, finding{hold, "security-guardian", reason}), protection{}
 	}
 	return append(r, profile.report()...), profile
 }

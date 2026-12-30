@@ -80,8 +80,10 @@ func x200Readiness(files payload) (report, x200Plan) {
 		}
 	}
 	state, err := files.state()
-	if err != nil || (state != installed && !vendorSymlink(identity)) {
-		checks = append(checks, finding{hold, "Identity", "Check the vendor link, package files and diversions before proceeding."})
+	if err != nil {
+		checks = append(checks, finding{hold, "Identity", err.Error()})
+	} else if state != installed && !vendorSymlink(identity) {
+		checks = append(checks, finding{hold, "Identity", "Cannot verify the active vendor link at /etc/os-release."})
 	} else {
 		plan.state = state
 		checks = append(checks, finding{okLevel, "Identity", "Vendor identity, package state and destinations checked."})

@@ -293,3 +293,45 @@ func TestDesktopOnlyResumeDoesNotInstall(t *testing.T) {
 		}
 	}
 }
+
+func TestIdentityHoldReasons(t *testing.T) {
+	for _, tc := range []struct {
+		owner, destination                        string
+		present, original, missing, backupMissing bool
+		reason                                    string
+	}{
+		{"private-owner", "private-target", false, false, false, true, "another package"},
+		{workstation, "private-target", false, true, false, true, "diversion destination"},
+		{"", identity, true, true, false, true, "without its identity diversion"},
+		{"", identity, false, true, false, false, "matching diversion"},
+		{"", identity, false, false, true, true, "is missing"},
+		{workstation, previousIdentity, true, false, false, true, "saved vendor link"},
+		{"", identity, false, false, false, true, "root-owned"},
+	} {
+		_, err := identityState(tc.present, tc.owner, tc.destination, tc.original, false, tc.missing, tc.backupMissing)
+		if err == nil || !strings.Contains(err.Error(), tc.reason) ||
+			strings.Contains(err.Error(), "private-") || strings.Contains(err.Error(), "guest") {
+			t.Fatalf("missing or unsafe identity explanation for %s", tc.reason)
+		}
+	}
+}
+
+func TestWorkstationStatusReportsPreviousTrialsWithoutAuthorizingThem(t *testing.T) {
+	for _, prefix := range []string{"install ok installed amd64 ", "hold ok installed amd64 "} {
+		if ok, err := workstationStatus(prefix + version); !ok || err != nil {
+			t.Fatal("current package rejected", err)
+		}
+		const older = "0.1~trial2+x200.2"
+		ok, err := workstationStatus(prefix + older)
+		if ok || err == nil || !strings.Contains(err.Error(), older) || !strings.Contains(err.Error(), version) ||
+			!strings.Contains(err.Error(), "cannot upgrade") {
+			t.Fatal("older package not identified and held", err)
+		}
+	}
+	for _, status := range []string{"install ok installed i386 " + version, "install ok unpacked amd64 " + version,
+		"install ok installed amd64 0.1~trial2+x200.2\nprivate", "install ok installed amd64 private", ""} {
+		if ok, err := workstationStatus(status); ok || err == nil || strings.Contains(err.Error(), "private") {
+			t.Fatal("accepted or printed unexpected package fields")
+		}
+	}
+}

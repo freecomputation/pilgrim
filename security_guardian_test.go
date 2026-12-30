@@ -315,3 +315,23 @@ func TestGuardianPreviousEnrollmentIsNeverReused(t *testing.T) {
 		}
 	}
 }
+
+func TestEarlierGuardianEvidenceIsLimitedToCategories(t *testing.T) {
+	root := t.TempDir()
+	if !strings.Contains(earlierGuardianEvidence(root), "changed") {
+		t.Fatal("missing markers should not imply a confirmed installation")
+	}
+	fixture(t, root, map[string]string{
+		previousGuardianLayout[1]: "private service content",
+		previousGuardianLayout[2]: "private enrollment content",
+	})
+	detail := earlierGuardianEvidence(root)
+	if !strings.Contains(detail, "service entry, state directory") ||
+		strings.Contains(detail, "private") || strings.Contains(detail, root) ||
+		strings.Contains(detail, "program directory") || strings.Contains(detail, previousGuardianLayout[1]) {
+		t.Fatal("unexpected or sensitive marker detail")
+	}
+	if _, err := (reference{}).locate(root); err != errGuardianPrevious {
+		t.Fatal("a diagnostic must never approve the previous enrollment")
+	}
+}

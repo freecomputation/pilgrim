@@ -40,10 +40,26 @@ func packagePresent() (bool, error) {
 		}
 		return false, errors.New("cannot inspect the workstation package")
 	}
-	if status != "install ok installed amd64 "+version && status != "hold ok installed amd64 "+version {
-		return false, errors.New("an incomplete or different workstation package exists")
+	return workstationStatus(status)
+}
+
+func workstationStatus(status string) (bool, error) {
+	if status == "install ok installed amd64 "+version || status == "hold ok installed amd64 "+version {
+		return true, nil
 	}
-	return true, nil
+	for _, prefix := range []string{"install ok installed amd64 ", "hold ok installed amd64 "} {
+		current, found := strings.CutPrefix(status, prefix)
+		if !found {
+			continue
+		}
+		// Only print recognized trial versions. Suppress untrusted package fields.
+		number, known := strings.CutPrefix(current, "0.1~trial2+x200.")
+		if known && len(number) > 0 && len(number) <= 6 && strings.Trim(number, "0123456789") == "" {
+			return false, fmt.Errorf("%s %s is installed. This build (%s) cannot upgrade it", workstation, current, version)
+		}
+		return false, errors.New("a different trinity-workstation version is recorded. This build cannot upgrade it")
+	}
+	return false, errors.New("trinity-workstation has an unexpected package status or architecture")
 }
 
 func vendorSymlink(path string) bool {
@@ -90,7 +106,25 @@ func identityState(present bool, owner, target string, original, backup, missing
 			return diverted, nil
 		}
 	}
-	return fresh, errors.New("unexpected system identity or diversion. Restore the clean guest checkpoint")
+	// Report only fixed descriptions. Do not echo diversion owners or link targets.
+	switch {
+	case owner != "" && owner != workstation:
+		return fresh, errors.New("another package or a local rule diverts /etc/os-release")
+	case owner == workstation && target != previousIdentity, owner == "" && target != identity:
+		return fresh, errors.New("unexpected diversion destination for /etc/os-release")
+	case present && owner != workstation:
+		return fresh, errors.New("workstation package is present without its identity diversion")
+	case owner == "" && !backupMissing:
+		return fresh, errors.New("/etc/os-release.trisquel exists or is inaccessible without a matching diversion")
+	case missing:
+		return fresh, errors.New("/etc/os-release is missing")
+	case owner == workstation && !backup:
+		return fresh, errors.New("cannot verify the saved vendor link at /etc/os-release.trisquel")
+	case present:
+		return fresh, errors.New("installed workstation identity still uses the original vendor link")
+	default:
+		return fresh, errors.New("expected the root-owned /etc/os-release link to ../usr/lib/os-release")
+	}
 }
 
 func (files payload) registered(listing string) bool {
