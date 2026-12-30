@@ -1,20 +1,24 @@
 # system-console · workstation integration
 
-The canonical inputs are in [Trinity](https://github.com/freecomputation/trinity/tree/cbdd11c6931ab333d2eb4c58146d648bd77c7994e1b947932d6240743c2a0312).
-[The console guide](https://github.com/freecomputation/trinity/blob/cbdd11c6931ab333d2eb4c58146d648bd77c7994e1b947932d6240743c2a0312/docs/system-console.md)
+The canonical inputs are in [Trinity](https://github.com/freecomputation/trinity/tree/bb4dd16f2d0b26ea3473f07d0992a3c9d72e10a6ddcdb7d5e1c035d38b13b4ac).
+[The console guide](https://github.com/freecomputation/trinity/blob/bb4dd16f2d0b26ea3473f07d0992a3c9d72e10a6ddcdb7d5e1c035d38b13b4ac/docs/system-console.md)
 describes the local diagnostics and step debugger.
 
 This preview embeds the [workstation manifest](assets/system-console/workstation.lock)
-and all 29 files it names. The Go allowlist fixes the destination and
+and all 32 files it names. The Go allowlist fixes the destination and
 mode independently. workstation-installer checks each source digest during package
 assembly, includes the files in its existing installed manifest and
 compares the workstation after installation. A manifest cannot replace
 independent release authentication.
 
-The MATE menu opens `system-console` in a simulation. The [desktop guide](https://github.com/freecomputation/trinity/blob/cbdd11c6931ab333d2eb4c58146d648bd77c7994e1b947932d6240743c2a0312/docs/desktop.md)
+The MATE menu opens `system-console` in a simulation. The [desktop guide](https://github.com/freecomputation/trinity/blob/bb4dd16f2d0b26ea3473f07d0992a3c9d72e10a6ddcdb7d5e1c035d38b13b4ac/docs/desktop.md)
 explains the `desktop-hub` launcher and the `desktop-terminal` wallpaper.
-Both run as the current desktop user on request. Bash starts only when
-the user activates a shell. The wallpaper preserves MATE's saved background.
+The MATE-only `desktop-session` entry starts `desktop-hub --session` as
+the desktop user. It joins the panel and hands control to the wallpaper.
+One interactive Bash starts in the home directory. Keyboard input requires
+focus. The wallpaper preserves MATE's saved background. The installer
+recognizes the three exact palette names derived from the packaged theme.
+Recheck these names against the embedded assets after a theme change.
 `system-coordinator session` runs as the signed-in user from a separate
 autostart entry. The coordinator keeps a bounded private observation
 history. Its automatic recovery is limited to that history. It never

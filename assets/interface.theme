@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=X-GNOME-Metatheme
 Name=Trinity
-Comment=Deep teal, warm gold and a light reading surface for MATE
+Comment=MATE workspace with calibrated terminal and panel
 
 [X-GNOME-Metatheme]
 GtkTheme=Trinity

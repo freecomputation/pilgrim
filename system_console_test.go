@@ -93,6 +93,43 @@ func TestEmbeddedSystemConsoleOffline(t *testing.T) {
 			t.Fatalf("offline %s check failed: %v\n%s", check.program, err, output)
 		}
 	}
+	// Rebuild the three names from the packaged files with no GTK or live session.
+	const lookup = `
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+core = root / 'usr/lib/trinity/desktop-hub'
+sys.path.insert(0, str(core))
+import desktop_profile as p
+p.Path = lambda name: root / name.lstrip('/')
+for color in p.TONES:
+    gtk, icons = p.theme_sources(core, color)
+    bundle = {**gtk, **{'icons/' + k: v for k, v in icons.items()}}
+    print('Trinity-' + color + '-' + p.revision(bundle))
+`
+	cmd := exec.Command(interpreter, "-I", "-B", "-c", lookup, root)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "HOME=" + root}
+	output, err := cmd.CombinedOutput()
+	names := strings.Fields(string(output))
+	if err != nil || len(names) != 3 {
+		t.Fatalf("cannot read packaged palettes: %v\n%s", err, output)
+	}
+	for _, name := range names {
+		id := "'" + name + "'"
+		s := fakeDesktop{desktop: desktop{gtk: id, icons: id, windows: id, wallpaper: [3]string{"''", "'none'", "100"}}, locked: true}
+		if !s.active() || activate(s.call, s.desktop) != nil || len(s.written) != 0 {
+			t.Fatalf("selected palette was changed or rejected: %s", name)
+		}
+		s.icons = theme
+		if s.active() {
+			t.Fatal("mixed palette accepted")
+		}
+		bad := "'" + name + "-other'"
+		s.gtk, s.icons, s.windows = bad, bad, bad
+		if s.active() {
+			t.Fatal("unrecognized palette accepted")
+		}
+	}
 	if _, err := os.Lstat(filepath.Join(root, ".local")); !os.IsNotExist(err) {
 		t.Fatal("rehearsal wrote user state")
 	}

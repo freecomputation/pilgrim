@@ -1,6 +1,6 @@
 [Icon Theme]
 Name=Trinity
-Comment=Trinity workspaces and folders with Trisquel fallbacks
+Comment=Trinity symbols with native application fallbacks
 Inherits=trisquel,hicolor
 Directories=scalable/places,scalable/apps
 

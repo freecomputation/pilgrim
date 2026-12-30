@@ -16,6 +16,7 @@ func TestInstalledEntryPoints(t *testing.T) {
 		"system-console":        "",
 		"desktop-hub":           "",
 		"desktop-terminal":      "",
+		"desktop-session":       " --session",
 	}
 	programs := make(map[string]bool)
 	entries := make(map[string]bool)
@@ -37,16 +38,23 @@ func TestInstalledEntryPoints(t *testing.T) {
 		}
 		entries[name] = true
 		text := "\n" + string(file.data)
-		for _, line := range []string{"Name=" + name, "TryExec=/usr/bin/" + name, "Exec=/usr/bin/" + name + args} {
+		binary := name
+		if name == "desktop-session" {
+			binary = "desktop-hub"
+			if !strings.Contains(text, "\nOnlyShowIn=MATE;\n") || !strings.Contains(text, "\nNoDisplay=true\n") {
+				t.Fatal("unexpected desktop-session scope")
+			}
+		}
+		for _, line := range []string{"Name=" + name, "TryExec=/usr/bin/" + binary, "Exec=/usr/bin/" + binary + args} {
 			if strings.Count(text, "\n"+line+"\n") != 1 {
 				t.Fatalf("%s does not match %s", file.name, line)
 			}
 		}
-		if strings.HasPrefix(file.name, "/etc/xdg/autostart/") != (name == "system-coordinator") {
+		if strings.HasPrefix(file.name, "/etc/xdg/autostart/") != (name == "system-coordinator" || name == "desktop-session") {
 			t.Fatalf("unexpected startup behavior for %s", name)
 		}
 	}
-	if len(entries) != len(expected) || len(programs) != len(expected) {
+	if len(entries) != len(expected) || len(programs) != len(expected)-1 {
 		t.Fatal("incomplete workstation entry points")
 	}
 }

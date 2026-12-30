@@ -2,7 +2,7 @@
 Type=Application
 Name=desktop-hub
 GenericName=Trinity workspace launcher
-Comment=Find applications and combine tasks into one workspace
+Comment=Resume windows, combine tasks and switch desktop shells
 Exec=/usr/bin/desktop-hub
 TryExec=/usr/bin/desktop-hub
 Icon=desktop-hub

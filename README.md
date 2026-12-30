@@ -60,18 +60,26 @@ a machine for deployment.
 | `system-console` | Step through a change, explain a hold and test wire failures. |
 | `system-coordinator` | Observe the MATE session and recover its own damaged journal when eligible. |
 
-Only the coordinator has a MATE autostart entry. The shell starts on request.
 The [workstation inputs](SYSTEM-CONSOLE.md) come from a pinned Trinity
-revision. The installer preserves the boot configuration, running kernel,
-package sources, accounts, wallpaper and panel arrangement.
+revision. MATE starts the coordinator and the terminal wallpaper separately
+at login. One interactive Bash session opens behind restored applications.
+The installer preserves the boot configuration, running kernel, package
+sources, accounts and saved wallpaper.
 
 ## Desktop appearance
 
-The Trinity theme uses dark teal title bars, a gold focus line, a light
-reading surface and distinct icons for workspaces, diagnostics and folders.
-The GTK 3 layer covers panel buttons, menus, keyboard focus, Caja navigation
-and tabs. Marco and GTK 2 use matching colors. Greybird supplies the base
-widgets and Trisquel provides fallback icons.
+The desktop starts in graphite. Choose paper or navy with **theme** in
+desktop-hub. The terminal uses the same colors as GTK, Marco and the panel.
+The freecomputation mark displays CPU, memory and battery readings. An
+activity trace aligns the three shells. Ctrl+Shift+Enter branches in the
+same working directory and Ctrl+Shift+I toggles plain Bash.
+
+On first login desktop-hub adds its launcher to an available bottom panel.
+It compacts panels between 33 and 48 pixels to 32 pixels and keeps existing
+applets and other panels. The optional `gir1.2-wnck-3.0` package enables
+window reuse and return. In the installed session, `desktop-hub --restore`
+removes managed user changes and disables wallpaper startup for that account.
+Use `exit` in each shell before `desktop-terminal --stop`.
 
 The [Morning Ridge background](assets/morning-ridge.svg) is an optional
 selection in MATE. The installer leaves the existing wallpaper selected.

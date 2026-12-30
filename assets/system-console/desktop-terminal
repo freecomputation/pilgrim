@@ -18,6 +18,11 @@ def main():
     mode.add_argument('--stop', action='store_true', help='remove the wallpaper if all shells have exited')
     mode.add_argument('--theme', choices=('black', 'white', 'blue'),
                       help='start with a black, white or blue background')
+    mode.add_argument('--select', choices=('1', '2', '3'),
+                      help='bring a numbered shell to the desktop')
+    mode.add_argument('--session', action='store_true', help=argparse.SUPPRESS)
+    mode.add_argument('--preview', choices=('black', 'white', 'blue'), nargs='?', const='black',
+                      help='try a live foreground workspace without changing MATE')
     args = parser.parse_args()
     if os.getuid() == 0 or os.getuid() != os.geteuid() or os.getgid() != os.getegid():
         parser.error('use your regular desktop account')
@@ -25,7 +30,7 @@ def main():
         parser.error('Bash is unavailable')
     sys.path.insert(0, str(CORE))
     try:
-        from desktop_surface import run, check_style
+        from desktop_surface import run, run_preview, check_style
     except (ImportError, ValueError):
         parser.error('install python3-gi, gir1.2-gtk-3.0 and gir1.2-vte-2.91')
     if args.check:
@@ -34,7 +39,9 @@ def main():
         return 0
     if not os.environ.get('DISPLAY') or not os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
         parser.error('run from your local MATE desktop session')
-    result = run(args.theme, args.stop)
+    if args.preview:
+        return run_preview(args.preview)
+    result = run(args.theme, args.stop, args.select, args.session)
     if args.stop and result == 1:
         print('Exit each desktop shell before stopping the wallpaper.', file=sys.stderr)
     return result

@@ -4,9 +4,27 @@
     font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
     font-size: 10pt;
 }
-#terminal-surface.black { background-color: #000000; color: #ffffff; }
-#terminal-surface.white { background-color: #ffffff; color: #000000; }
-#terminal-surface.blue  { background-color: #002060; color: #ffffff; }
+#terminal-surface.black { background-color: #10161d; color: #d2dce5; }
+#terminal-surface.black label.dim { color: #9eb1be; }
+#terminal-surface.black label.accent { color: #88bcdb; }
+#terminal-surface.black label.memory { color: #87d2b8; }
+#terminal-surface.black label.battery { color: #e2bd8e; }
+#terminal-surface.black .instrument { border-color: #2d414f; }
+#terminal-surface.black .channel:hover { background-color: #192631; }
+#terminal-surface.white { background-color: #edf1f3; color: #21313d; }
+#terminal-surface.white label.dim { color: #475c6b; }
+#terminal-surface.white label.accent { color: #1b6088; }
+#terminal-surface.white label.memory { color: #22654c; }
+#terminal-surface.white label.battery { color: #854d19; }
+#terminal-surface.white .instrument { border-color: #bbcbd5; }
+#terminal-surface.white .channel:hover { background-color: #d9e2e8; }
+#terminal-surface.blue { background-color: #0d1c30; color: #d7e4ef; }
+#terminal-surface.blue label.dim { color: #a8bdd1; }
+#terminal-surface.blue label.accent { color: #91c9ee; }
+#terminal-surface.blue label.memory { color: #83d9c5; }
+#terminal-surface.blue label.battery { color: #ebc493; }
+#terminal-surface.blue .instrument { border-color: #2a4562; }
+#terminal-surface.blue .channel:hover { background-color: #162b46; }
 #terminal-surface label {
     color: inherit;
     text-shadow: none;
@@ -14,8 +32,9 @@
     font-family: inherit;
     font-size: inherit;
 }
-#terminal-surface label.dim { opacity: 0.70; }
-#terminal-surface label.strong { font-weight: bold; }
+#terminal-surface label.clock { font-size: 19pt; font-weight: normal; }
+#terminal-surface .instrument { padding-left: 18px; border-left: 1px solid; }
+#terminal-surface .channel { padding: 6px 0; }
 #terminal-surface vte-terminal {
     padding: 0;
     border: 0;

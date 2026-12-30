@@ -19,7 +19,20 @@ type desktop struct {
 	wallpaper           [3]string
 }
 
-func (d desktop) active() bool { return d.gtk == theme && d.icons == theme && d.windows == theme }
+// These names are derived from this build's GTK, Marco and icon inputs.
+// TestEmbeddedSystemConsoleOffline checks them against desktop_profile.py.
+func (d desktop) active() bool {
+	if d.gtk != d.icons || d.gtk != d.windows {
+		return false
+	}
+	switch d.gtk {
+	case theme, "'Trinity-black-c25723e12bfe229d'",
+		"'Trinity-white-4a520e651d7bc229'", "'Trinity-blue-d7003a419f1643ee'":
+		return true
+	default:
+		return false
+	}
+}
 
 type appearanceKey struct {
 	schema, key string
@@ -68,7 +81,12 @@ func readDesktop(call settingsCommand, writing bool) (desktop, error) {
 			return d, errors.New("cannot read the MATE appearance")
 		}
 		*s.dst = v
-		if writing && v != theme {
+	}
+	if writing && !d.active() {
+		for _, s := range d.appearance() {
+			if *s.dst == theme {
+				continue
+			}
 			allowed, err := call("writable", s.schema, s.key)
 			if err != nil || allowed != "true" {
 				return d, errors.New("the MATE appearance is locked")
@@ -92,6 +110,9 @@ func activate(call settingsCommand, original desktop) error {
 	}
 	if d != original {
 		return errors.New("desktop settings changed during installation. Check them before resuming")
+	}
+	if d.active() {
+		return verifyDesktop(call, &original)
 	}
 	for _, s := range d.appearance() {
 		if *s.dst == theme {

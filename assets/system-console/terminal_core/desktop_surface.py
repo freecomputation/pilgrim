@@ -1,5 +1,6 @@
 """A MATE desktop window. Only VTE connects the keyboard to Bash."""
 
+import math
 import os
 from pathlib import Path
 import re
@@ -13,13 +14,18 @@ gi.require_version('GdkPixbuf', '2.0')
 gi.require_version('Vte', '2.91')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, Vte
 
-from shell_workspace import INTERVAL, SAMPLES, SLOTS, THEMES, Readings, Sessions, tick_marks
+from shell_workspace import Activity, INTERVAL, SAMPLES, SLOTS, THEMES, Readings, Sessions, desktop_theme, tick_marks
 
 STYLE = Path(__file__).with_name('surface.css')
 APP_ID = 'org.freecomputation.Trinity.DesktopTerminal'
 PCRE2_MULTILINE = 0x00000400
-PAPER = {'black': '#000000', 'white': '#ffffff', 'blue': '#002060'}
-INK = {'black': '#ffffff', 'white': '#000000', 'blue': '#ffffff'}
+PAPER = {'black': '#10161d', 'white': '#edf1f3', 'blue': '#0d1c30'}
+INK = {'black': '#d2dce5', 'white': '#21313d', 'blue': '#d7e4ef'}
+MUTED = {'black': '#9eb1be', 'white': '#475c6b', 'blue': '#a8bdd1'}
+ACCENT = {'black': '#88bcdb', 'white': '#1b6088', 'blue': '#91c9ee'}
+MINT = {'black': '#87d2b8', 'white': '#22654c', 'blue': '#83d9c5'}
+AMBER = {'black': '#e2bd8e', 'white': '#854d19', 'blue': '#ebc493'}
+SELECT = {'black': '#233e52', 'white': '#c4dce9', 'blue': '#204464'}
 
 
 def check_style():
@@ -62,6 +68,51 @@ def read(path, length):
         return ''
 
 
+def instrument(theme, readings):
+    """The freecomputation geometry is a meter. Each point follows an observed value."""
+    accent, dim = ACCENT[theme], MUTED[theme]
+    cpu = readings.history[-1] if readings.history else None
+    used = readings.memory
+    memory = 100.0 * used[0] / used[1] if used and used[1] else None
+    parts = ['<g transform="translate(110 110)" fill="none">']
+    parts.append('<path stroke="%s" opacity=".26" stroke-dasharray="1 4" '
+                 'd="M-108 0H108M0 -108V108"/>' % dim)
+    for i in range(60):
+        parts.append('<path transform="rotate(%d)" stroke="%s" opacity="%s" '
+                     'd="M0 -98v%d"/>' % (i * 6, dim, '.8' if i % 5 == 0 else '.35',
+                                            8 if i % 5 == 0 else 3))
+    for rx, angle, value, tone in ((83, 0, cpu, accent), (36, 40, memory, MINT[theme]),
+                                    (36, -40, readings.battery, AMBER[theme])):
+        parts.append('<g transform="rotate(%d)" stroke="%s">' % (angle, tone))
+        parts.append('<ellipse rx="%d" ry="83" opacity=".36"/>' % rx)
+        if value is not None:
+            phase = math.radians(3.6 * min(99.999, max(0, value)))
+            x, y = rx * math.sin(phase), -83 * math.cos(phase)
+            if value > 0:
+                parts.append('<path stroke-width="%s" d="M0 -83A%d 83 0 %d 1 %.2f %.2f"/>'
+                             % ('2' if not angle else '1.4', rx, int(value > 50), x, y))
+            parts.append('<circle cx="%.2f" cy="%.2f" r="3.5" fill="%s" stroke-width="1.5"/>'
+                         % (x, y, PAPER[theme]))
+        parts.append('</g>')
+    parts.append('<path stroke="%s" d="M-7 0H7M0 -7V7"/>' % accent)
+    parts.append('</g>')
+    return ''.join(parts)
+
+
+def field_label(widget, name):
+    widget.get_style_context().add_class(name)
+    return widget
+
+
+def metrics(readings):
+    cpu = readings.history[-1] if readings.history else None
+    memory = readings.memory
+    battery = readings.battery
+    return ('%5.1f %%' % cpu if cpu is not None else '--',
+            '%.2f / %.2f GiB' % (memory[0] / 1024, memory[1] / 1024) if memory else '--',
+            '%3d %%' % battery if battery is not None else '--')
+
+
 def mark():
     # freecomputation.org/mark.svg, constructed on its original 48-unit grid.
     return ('<g transform="translate(96 96) scale(4)" fill="none" stroke-width=".25">'
@@ -78,30 +129,49 @@ def rule(width, cell, active):
             % (width, ticks, blade))
 
 
-def plot(width, values):
-    # One sample every two seconds. Do not draw across missing evidence.
-    segments = []
+def plot(width, values, activity=(), current=0, theme='black'):
+    """Align CPU and terminal changes on one shared two-minute scale."""
+    if width < 68:
+        return ''
+    step = (width - 38) / SAMPLES
+    shapes = ['<g transform="translate(.5 .5)">']
+    for n in range(0, SAMPLES + 1, 5):
+        x = width - 1 - round(n * step)
+        shapes.append('<path opacity="%s" d="M%d 1v58"/>'
+                      % ('.24' if n % 15 == 0 else '.09', x))
+    colors = (ACCENT[theme], MINT[theme], AMBER[theme], INK[theme])
+    for n, name in enumerate(('cpu', '01', '02', '03')):
+        y = 17 + 13 * n
+        opacity = '1' if n in (0, current + 1) else '.62'
+        shapes.append('<text x="1" y="%d" font-family="monospace" font-size="11" '
+                      'fill="%s" stroke="none" opacity="%s">%s</text>' %
+                      (y, colors[n], opacity, name))
+        shapes.append('<path opacity=".18" d="M37 %dH%d"/>' % (y, width))
     action = 'M'
-    step = (width - 1) / (SAMPLES - 1)
+    segments = []
     for age, value in enumerate(reversed(values)):
         if value is None:
             action = 'M'
             continue
         x = width - 1 - round(age * step)
-        y = 1 + round((100 - value) * 0.54)
-        segments.append('%s%d %dh0.01' % (action, x, y))
+        segments.append('%s%d %dh0.01' % (action, x, 17 - round(value * 0.16)))
         action = 'L'
-    scale = ''.join('M%d 55v%d' % (round((width - 1) * n / 12), 6 if n % 3 == 0 else 3)
-                    for n in range(13))
-    line = '<path stroke-linecap="round" d="%s"/>' % ''.join(segments) if segments else ''
-    return ('<g transform="translate(.5 .5)"><path opacity=".30" d="M0 55H%d%s"/>%s</g>'
-            % (width, scale, line))
+    if segments:
+        shapes.append('<path stroke="%s" stroke-width="1.5" stroke-linecap="round" d="%s"/>'
+                      % (colors[0], ''.join(segments)))
+    for age, bits in enumerate(reversed(activity)):
+        x = width - 2 - round(age * step)
+        for n in range(SLOTS):
+            if bits & (1 << n):
+                shapes.append('<path stroke="%s" stroke-width="2" d="M%d %dv-7"/>'
+                              % (colors[n + 1], x, 30 + 13 * n))
+    return ''.join(shapes) + '</g>'
 
 
 def vector(width, height, ink, shapes):
     # Only bounded geometry and internal colors enter the SVG. No shell text.
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
-           'stroke="%s" fill="none">%s</svg>' % (width, height, ink, shapes))
+           'color="%s" stroke="%s" fill="none">%s</svg>' % (width, height, ink, ink, shapes))
     loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
     loader.write(svg.encode('ascii'))
     loader.close()
@@ -144,15 +214,19 @@ class Strip:
 
 
 class Surface:
-    def __init__(self, app, theme='black'):
+    def __init__(self, app, theme='black', preview=False):
+        self.preview = preview
         self.state = Sessions()
         self.theme = theme
         self.zoom = 11
         self.closed = False
         self.terminals = [None] * SLOTS
+        self.children = [None] * SLOTS
         self.panes = [None] * SLOTS
         self.rules = [None] * SLOTS
         self.readings = Readings()
+        self.activity = Activity()
+        self.timeline = True
         self.last_sample = None
         self.obscured = False
         self.battery = None
@@ -163,15 +237,17 @@ class Surface:
         self.window = Gtk.ApplicationWindow(application=app)
         self.window.set_name('terminal-surface')
         self.window.set_title('desktop-terminal')
-        self.window.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        if not preview:
+            self.window.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
         self.window.set_decorated(False)
         self.window.set_deletable(False)
-        self.window.set_focus_on_map(False)
+        self.window.set_focus_on_map(preview)
         self.window.set_accept_focus(True)
-        self.window.set_keep_below(True)
-        self.window.set_skip_taskbar_hint(True)
-        self.window.set_skip_pager_hint(True)
-        self.window.stick()
+        if not preview:
+            self.window.set_keep_below(True)
+            self.window.set_skip_taskbar_hint(True)
+            self.window.set_skip_pager_hint(True)
+            self.window.stick()
         self.window.add_events(Gdk.EventMask.VISIBILITY_NOTIFY_MASK)
         self.window.connect('visibility-notify-event', self.visibility)
         self.window.connect('delete-event', lambda *_: True)
@@ -184,8 +260,8 @@ class Surface:
 
         self.frame = column(12)
         self.window.add(self.frame)
-        top = row(20)
-        top.pack_start(label('freecomputation', 'strong'), False, False, 0)
+        top = self.top = row(20)
+        top.pack_start(label('freecomputation', 'accent'), False, False, 0)
         system = os.uname()
         self.identity = label('trinity    %s    %s' % (system.machine, system.release),
                               'dim', flexible=True)
@@ -196,7 +272,44 @@ class Surface:
         self.desk = Gtk.Stack()
         self.desk.set_transition_type(Gtk.StackTransitionType.NONE)
         self.desk.set_homogeneous(False)
-        self.frame.pack_start(self.desk, True, True, 0)
+        self.center = row(18)
+        self.frame.pack_start(self.center, True, True, 0)
+        self.center.pack_start(self.desk, True, True, 0)
+        self.instrument = field_label(column(8), 'instrument')
+        self.center.pack_end(self.instrument, False, False, 0)
+        self.instrument.set_size_request(236, -1)
+        self.local_time = label('', 'clock')
+        self.date = label('', 'dim')
+        clock = row(10)
+        clock.pack_start(self.local_time, False, False, 0)
+        clock.pack_end(self.date, False, False, 0)
+        self.instrument.pack_start(clock, False, False, 0)
+        self.dial = Gtk.Image()
+        self.instrument.pack_start(self.dial, True, True, 0)
+        self.values = []
+        for index, title in enumerate(('cpu', 'memory', 'battery')):
+            line = row(6)
+            line.pack_start(label(title, 'dim'), False, False, 0)
+            value = label('--', ('accent', 'memory', 'battery')[index])
+            line.pack_end(value, False, False, 0)
+            self.instrument.pack_start(line, False, False, 0)
+            self.values.append(value)
+        self.channels = []
+        self.foreground = [None] * SLOTS
+        self.instrument.pack_start(label('sessions', 'dim'), False, False, 8)
+        for index in range(SLOTS):
+            target = Gtk.EventBox()
+            target.set_visible_window(False)
+            target.set_above_child(True)
+            target.connect('button-press-event', self.channel_press, index)
+            line = field_label(row(8), 'channel')
+            channel = label('')
+            status = label('', 'dim')
+            line.pack_start(channel, True, True, 0)
+            line.pack_end(status, False, False, 0)
+            target.add(line)
+            self.instrument.pack_start(target, False, False, 0)
+            self.channels.append((channel, status))
         self.idle = Gtk.EventBox()
         self.idle.set_visible_window(False)
         self.idle.set_above_child(True)
@@ -209,14 +322,15 @@ class Surface:
         self.seal = Gtk.Image()
         self.seal.set_opacity(0.36)
         paper.pack_start(self.seal, True, True, 0)
-        self.chart = Strip(64, lambda w: (INK[self.theme], plot(w, self.readings.history)))
-        paper.pack_end(self.chart.box, False, False, 0)
+        self.chart = Strip(64, lambda w: (INK[self.theme], plot(
+            w, self.readings.history, self.activity.history, self.state.current, self.theme)))
+        self.frame.pack_start(self.chart.box, False, False, 0)
         self.desk.add_named(self.idle, 'paper')
         self.work = row(24)
         self.work.set_homogeneous(True)
         self.desk.add_named(self.work, 'work')
 
-        foot = row(18)
+        foot = self.footer = row(18)
         self.slots = []
         for i in range(SLOTS):
             item = label()
@@ -236,12 +350,69 @@ class Surface:
         foot.pack_start(self.find, True, True, 0)
         self.frame.pack_end(foot, False, False, 0)
         self.window.connect('notify::is-active', self.focus)
+        self.settings = Gtk.Settings.get_default()
+        self.appearance = None if preview else self.settings.connect(
+            'notify::gtk-theme-name', self.changed_theme)
         self.fit()
         self.paint(theme)
         self.sample()
         self.clock = GLib.timeout_add_seconds(INTERVAL, self.sample)
         self.window.show_all()
         self.sync()
+
+    def channel_press(self, widget, event, index):
+        if event.button == 1 and self.state.accepts(index):
+            self.terminals[index].grab_focus()
+            return True
+        return self.press(widget, event, index)
+
+    def refresh_dial(self):
+        if not self.details or not self.timeline:
+            return
+        self.local_time.set_text(time.strftime('%H:%M'))
+        self.date.set_text(time.strftime('%a  %d %b').lower())
+        for label_view, text in zip(self.values, metrics(self.readings)):
+            label_view.set_text(text)
+        try:
+            self.dial.set_from_pixbuf(vector(220, 220, INK[self.theme],
+                                            instrument(self.theme, self.readings)))
+        except GLib.Error:
+            self.dial.clear()
+        # Distinguish a foreground job from Bash without reading its command line.
+        for index, terminal in enumerate(self.terminals):
+            pid = self.children[index]
+            if not terminal or not pid:
+                self.foreground[index] = None
+                continue
+            try:
+                pty = terminal.get_pty()
+                group = os.tcgetpgrp(pty.get_fd()) if pty is not None else 0
+            except (OSError, ValueError):
+                group = 0
+            self.foreground[index] = group if group > 0 and group != pid else None
+
+    def layout(self):
+        self.details = self.available_width >= 1000 and self.available_height >= 680
+        show = self.details and self.timeline
+        self.instrument.set_visible(show)
+        self.meters.set_visible(not show)
+        self.top.set_visible(self.timeline)
+        self.footer.set_visible(self.timeline or self.state.finding or not self.state.exposed)
+        self.work_width = self.available_width - (260 if show else 0)
+        self.orient()
+
+    def changed_theme(self, settings, *_):
+        self.paint(desktop_theme(settings.get_property('gtk-theme-name')))
+
+    def engage(self, index, session=False):
+        self.note = ''
+        self.pending = None
+        if self.state.engage(index):
+            self.open_shell(index)
+        self.sync()
+        if not session:
+            # An explicit activation may request focus. Login never covers restored apps.
+            self.window.present_with_time(Gtk.get_current_event_time())
 
     def fit(self, *_):
         display = self.screen.get_display()
@@ -261,8 +432,9 @@ class Surface:
         self.frame.set_margin_top(margin // 2)
         self.frame.set_margin_bottom(margin // 2)
         self.frame.set_spacing(8 if self.narrow else 12)
-        self.work_width = work.width - margin * 2
-        self.orient()
+        self.available_width = work.width - margin * 2
+        self.available_height = work.height
+        self.layout()
         self.compact = work.height < 440
         self.window.move(work.x, work.y)
         self.window.resize(work.width, work.height)
@@ -283,12 +455,14 @@ class Surface:
         if self.obscured:
             return True
         now = time.monotonic()
+        reset = False
         if self.last_sample is not None:
             elapsed = now - self.last_sample
             if elapsed < INTERVAL * 0.75:
                 return True
             if elapsed > INTERVAL * 1.5:
                 self.readings = Readings()
+                reset = True
         if self.last_sample is None or now >= self.next_battery:
             self.battery = (read('/sys/class/power_supply/BAT0/capacity', 8)
                             or read('/sys/class/power_supply/BAT1/capacity', 8))
@@ -297,8 +471,11 @@ class Surface:
         stat = read('/proc/stat', 512).split('\n', 1)[0]
         self.readings.sample(stat, read('/proc/meminfo', 4096), self.battery)
         self.meters.set_text(self.readings.summary(self.narrow))
-        if not self.state.exposed:
+        self.activity.sample(reset)
+        self.refresh_dial()
+        if self.timeline and not self.compact:
             self.chart.draw()
+        self.status_line()
         return True
 
     def visibility(self, _window, event):
@@ -319,6 +496,7 @@ class Surface:
             self.seal.clear()
         self.scale.draw()
         self.chart.draw()
+        self.refresh_dial()
         for i, terminal in enumerate(self.terminals):
             if terminal is not None:
                 self.set_colors(terminal)
@@ -327,17 +505,18 @@ class Surface:
     def set_colors(self, terminal):
         # Preserve the distinction between ANSI colors on either polarity.
         if self.theme == 'white':
-            palette = ('#151515 #a31b27 #086330 #774d00 #003aaa #732481 #00616b #bbbbbb '
-                       '#555555 #c02026 #00733c #855a00 #134dbc #862992 #006b79 #ffffff')
+            palette = ('#17242c #913c43 #25654c #805114 #1b6088 #754f7c #166466 #b1bfc6 '
+                       '#556b78 #a83842 #24644c #7c521e #235c7e #714778 #1d6567 #edf1f3')
         else:
-            palette = ('#101010 #ff7777 #82d997 #f2cc75 #85b6ff #d9a1ef #70d8e3 #d4d4d4 '
-                       '#909090 #ff9e9e #a3f5ad #fce399 #a0cbff #edb4ff #9cf4ff #ffffff')
+            palette = ('#10161d #de9698 #94cbb2 #d6bb91 %s #bbaacf #8cc7c6 #c1d0db '
+                       '#8598a6 #edb2b0 #acd6c0 #e2cba5 #acd3eb #d2bee2 #b8dcda #d9e3eb'
+                       % ACCENT[self.theme])
         ink, paper = color(INK[self.theme]), color(PAPER[self.theme])
         terminal.set_colors(ink, paper, [color(value) for value in palette.split()])
-        terminal.set_color_cursor(ink)
+        terminal.set_color_cursor(color(ACCENT[self.theme]))
         terminal.set_color_cursor_foreground(paper)
-        terminal.set_color_highlight(ink)
-        terminal.set_color_highlight_foreground(paper)
+        terminal.set_color_highlight(color(SELECT[self.theme]))
+        terminal.set_color_highlight_foreground(ink)
 
     def focus(self, *_):
         active = self.window.is_active()
@@ -371,12 +550,30 @@ class Surface:
     def status_line(self, *_):
         state = self.state
         i = state.current
-        self.seal.set_visible(not self.compact)
+        self.seal.set_visible(not self.compact and not (self.timeline and self.details))
+        self.chart.box.set_visible(self.timeline and not self.compact)
         self.identity.set_visible(not self.narrow)
+        self.footer.set_visible(self.timeline or state.finding or not state.exposed or bool(self.note))
         for n, item in enumerate(self.slots):
             marker = '>' if n == i else '+' if state.slots[n] != 'closed' else ' '
+            if self.activity.unseen & (1 << n):
+                marker = '!'
             item.set_text('%s%02d' % (marker, n + 1))
-            item.set_opacity(1 if n == i else 0.68)
+            item.set_opacity(1 if n == i else 0.8)
+            item.set_visible(not (self.details and self.timeline))
+            channel, status_view = self.channels[n]
+            phase = state.slots[n]
+            selected = n == i
+            kind = 'bash' if phase == 'running' else 'free' if phase == 'closed' else 'start'
+            if phase == 'running' and self.foreground[n]:
+                kind = 'job'
+            channel.set_text('%s %02d  %s' % (marker, n + 1, kind))
+            if selected:
+                channel.get_style_context().add_class('accent')
+            else:
+                channel.get_style_context().remove_class('accent')
+            status_view.set_text('input' if state.accepts(n) else 'new' if marker == '!'
+                                 else 'open' if phase == 'running' else '')
         if self.note:
             status = self.note
         elif state.finding:
@@ -390,7 +587,7 @@ class Surface:
             terminal = self.terminals[i]
             status = 'bash    %d × %d' % (terminal.get_column_count(), terminal.get_row_count())
         else:
-            status = 'read only    click to type'
+            status = 'bash    click to type'
         if state.monitor and not state.finding:
             status += '    monitor on'
         self.status.set_text(status)
@@ -399,7 +596,7 @@ class Surface:
         elif self.narrow:
             hint = 'ctrl+shift+?'
         elif state.exposed:
-            hint = 'ctrl+shift    s split    f find    ? keys'
+            hint = 'ctrl+shift    enter branch    i focus    ? keys'
         else:
             hint = 'cpu / 2 s     ctrl+shift    t palette    ? keys'
         self.hint.set_text(hint)
@@ -422,10 +619,14 @@ class Surface:
             self.panes[n].set_visible(n in state.panes)
             if n in state.panes:
                 self.work.reorder_child(self.panes[n], state.panes.index(n))
+                self.rules[n].box.set_visible(self.timeline)
                 self.rules[n].draw()
-        self.orient()
+        self.layout()
         self.desk.set_visible_child_name('work' if state.exposed else 'paper')
-        if not state.exposed:
+        if state.exposed:
+            for index in state.panes:
+                self.activity.seen(index)
+        if self.timeline and not self.compact:
             self.chart.draw()
         self.status_line()
         if state.finding:
@@ -435,7 +636,25 @@ class Surface:
         elif not state.exposed:
             self.idle.grab_focus()
 
-    def open_shell(self, index):
+    def branch(self):
+        # Ask the kernel for the current Bash directory, never parse a prompt.
+        pid = self.children[self.state.current]
+        if not pid or 'closed' not in self.state.slots:
+            self.note = 'all three shells are in use'
+        else:
+            try:
+                folder = os.readlink('/proc/%d/cwd' % pid)
+                if not os.path.isabs(folder) or not os.path.isdir(folder):
+                    raise ValueError()
+            except (OSError, ValueError):
+                self.note = 'current directory unavailable'
+            else:
+                if self.state.branch():
+                    self.note = ''
+                    self.open_shell(self.state.current, folder)
+        self.sync()
+
+    def open_shell(self, index, folder=None):
         terminal = Vte.Terminal()
         self.terminals[index] = terminal
         terminal.set_input_enabled(False)
@@ -443,6 +662,7 @@ class Surface:
         terminal.set_scroll_on_output(False)
         terminal.set_scroll_on_keystroke(True)
         terminal.set_font(Pango.FontDescription.from_string('DejaVu Sans Mono %d' % self.zoom))
+        terminal.set_cursor_shape(Vte.CursorShape.IBEAM)
         terminal.set_cursor_blink_mode(Vte.CursorBlinkMode.OFF)
         self.set_colors(terminal)
         pane = self.panes[index] = column(5)
@@ -455,6 +675,13 @@ class Surface:
         pane.pack_start(scale.box, False, False, 0)
         pane.pack_start(terminal, True, True, 0)
         self.work.pack_start(pane, True, True, 0)
+
+        def changed(*_):
+            if not self.closed and self.terminals[index] is terminal:
+                self.activity.changed(index, self.state.exposed and index in self.state.panes
+                                      and not self.obscured)
+
+        terminal.connect('contents-changed', changed)
         terminal.connect('button-press-event', self.press, index)
         terminal.connect('child-exited', lambda widget, status: self.ended(index, widget))
         terminal.connect('char-size-changed', lambda *_: scale.draw())
@@ -468,12 +695,15 @@ class Surface:
             if error is not None or pid < 0:
                 self.ended(index, terminal, 'bash failed to start    click to retry')
                 return
+            self.children[index] = pid
             self.state.started(index)
             self.sync()
 
         try:
-            args = (Vte.PtyFlags.DEFAULT, GLib.get_home_dir(), ['/bin/bash', '-i'],
-                    None, GLib.SpawnFlags.DEFAULT, None)
+            startup = str(STYLE.with_name('desktop.bash'))
+            environment = ['TRINITY_SLOT=%02d' % (index + 1)]
+            args = (Vte.PtyFlags.DEFAULT, folder or GLib.get_home_dir(),
+                    ['/bin/bash', '--rcfile', startup, '-i'], environment, GLib.SpawnFlags.DEFAULT, None)
             try:
                 terminal.spawn_async(*args, timeout=10000, cancellable=None, callback=started)
             except TypeError:
@@ -488,9 +718,15 @@ class Surface:
         if self.state.current == index:
             self.note = error
         self.state.ended(index)
+        self.children[index] = None
+        self.foreground[index] = None
+        self.activity.seen(index)
         pane = self.panes[index]
         self.terminals[index] = self.panes[index] = self.rules[index] = None
         pane.destroy()
+        if self.preview and self.state.idle() and not error:
+            self.window.destroy()
+            return
         self.sync()
 
     def query_changed(self, *_):
@@ -546,14 +782,23 @@ class Surface:
                 self.sync()
             else:
                 self.enter()
+        elif key == 'i':
+            self.timeline = not self.timeline
+            self.note = ''
+            self.refresh_dial()
+            self.sync()
+        elif key in ('tab', 'iso_left_tab'):
+            target = self.activity.next(i)
+            if target is not None:
+                self.enter(target)
         elif key == 't':
             self.paint(THEMES[(THEMES.index(self.theme) + 1) % len(THEMES)])
         elif key in ('question', 'slash'):
             self.note = '' if self.note else (
                 '1-3 shell   s split   f find   t theme   m monitor   space cover'
                 if self.narrow else
-                'ctrl+shift    1-3 shell    s split    f find    c/v copy/paste    +/-/0 zoom'
-                '    t theme    m monitor    space cover    ? keys')
+                'ctrl+shift   1-3 shell   enter branch   s split   f find   c/v copy/paste   +/-/0 zoom'
+                '   t theme   i focus   tab new   m monitor')
             self.status_line()
         elif key == 'q':
             if state.idle():
@@ -563,6 +808,8 @@ class Surface:
                 self.status_line()
         elif not state.accepts(i):
             return False
+        elif key in ('return', 'kp_enter'):
+            self.branch()
         elif key == 's':
             self.note = ''
             if state.split():
@@ -598,12 +845,25 @@ class Surface:
     def shutdown(self, *_):
         self.closed = True
         GLib.source_remove(self.clock)
+        if self.appearance is not None:
+            self.settings.disconnect(self.appearance)
         self.screen.disconnect(self.monitors)
         if self.monitor:
             self.monitor.disconnect(self.changed)
 
 
-def run(theme=None, stop=False):
+def run_preview(theme):
+    """Use a foreground work area. Leave the user's actual wallpaper process alone."""
+    app = Gtk.Application(application_id=APP_ID + '.Preview', flags=Gio.ApplicationFlags.NON_UNIQUE)
+
+    def activate(application):
+        surface = Surface(application, theme, preview=True)
+        surface.engage(0)
+    app.connect('activate', activate)
+    return app.run(['desktop-terminal'])
+
+
+def run(theme=None, stop=False, select=None, session=False):
     app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
     surfaces = []
 
@@ -616,21 +876,31 @@ def run(theme=None, stop=False):
                     return 1
                 surfaces[0].window.destroy()
             return 0
-        if choice is not None and choice not in THEMES:
+        if len(args) > 1 or choice not in (None, 'session', '1', '2', '3') + THEMES:
             return 2
-        if not surfaces:
-            surfaces.append(Surface(application, choice or 'black'))
-        else:
-            surface = surfaces[0]
-            if choice:
-                surface.paint(choice)
-            surface.fit()
+        first = not surfaces
+        if first:
+            name = Gtk.Settings.get_default().get_property('gtk-theme-name')
+            palette = choice if choice in THEMES else desktop_theme(name)
+            surfaces.append(Surface(application, palette))
+        surface = surfaces[0]
+        if not first and choice in THEMES:
+            surface.paint(choice)
+            return 0
+        if not first and choice == 'session':
+            return 0
+        index = int(choice) - 1 if choice in ('1', '2', '3') else surface.state.current
+        surface.engage(index, session=choice == 'session')
         return 0
 
     app.connect('command-line', command)
     args = ['desktop-terminal']
     if stop:
         args.append('stop')
+    elif select:
+        args.append(select)
+    elif session:
+        args.append('session')
     elif theme:
         args.append(theme)
     return app.run(args)

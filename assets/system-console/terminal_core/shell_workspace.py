@@ -29,14 +29,10 @@ class Sessions:
     def park(self):
         self.exposed = self.armed = self.finding = False
 
-    def enter(self, index=None):
-        """Return True only for the transition that needs a new PTY."""
-        if index is None:
-            index = self.current
+    def engage(self, index):
+        """An explicit launch or session start can prepare a PTY before GTK gets focus."""
         if type(index) is not int or not 0 <= index < SLOTS:
             raise ValueError('unknown workspace')
-        if not self.active:
-            return False
         if index not in self.panes:
             self.panes[self.panes.index(self.current)] = index
         self.current = index
@@ -46,6 +42,12 @@ class Sessions:
             self.slots[index] = 'starting'
             return True
         return False
+
+    def enter(self, index=None):
+        """Return True only for the transition that needs a new PTY."""
+        if not self.active:
+            return False
+        return self.engage(self.current if index is None else index)
 
     def split(self):
         """Keep existing panes in place. Prefer an already running second shell."""
@@ -58,6 +60,14 @@ class Sessions:
         other = next((i for i in others if self.slots[i] == 'running'), others[0])
         self.panes.append(other)
         return self.enter(other)
+
+    def branch(self):
+        """Use a free PTY only. Never replace a running or starting session."""
+        if not self.accepts(self.current) or 'closed' not in self.slots:
+            return False
+        target = self.slots.index('closed')
+        self.panes = [self.current, target]
+        return self.enter(target)
 
     def started(self, index):
         if self.slots[index] == 'starting':
@@ -167,3 +177,43 @@ class Readings:
         if self.battery is not None:
             fields.append('bat %3d%%' % self.battery)
         return ('  ' if narrow else '     ').join(fields)
+
+
+def desktop_theme(name):
+    """User variants have a content suffix so MATE reloads changed resources."""
+    for variant in THEMES:
+        if name == 'Trinity-' + variant or name.startswith('Trinity-' + variant + '-'):
+            return variant
+    return 'black'
+
+
+class Activity:
+    """One bit per PTY per sample. No text, length, title or command history."""
+
+    def __init__(self):
+        self.pending = 0
+        self.unseen = 0
+        self.history = []
+
+    def changed(self, index, visible):
+        self.pending |= 1 << index
+        if not visible:
+            self.unseen |= 1 << index
+
+    def seen(self, index):
+        self.unseen &= ~(1 << index)
+
+    def sample(self, reset=False):
+        if reset:
+            self.history = []
+            self.pending = 0
+        self.history.append(self.pending)
+        self.pending = 0
+        del self.history[:-SAMPLES]
+
+    def next(self, current):
+        for step in range(1, SLOTS + 1):
+            index = (current + step) % SLOTS
+            if self.unseen & (1 << index):
+                return index
+        return None

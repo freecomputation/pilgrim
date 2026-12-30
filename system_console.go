@@ -44,6 +44,9 @@ import (
 //go:embed assets/system-console/desktop/workspace_planner.py
 //go:embed assets/system-console/desktop/hub.css
 //go:embed assets/system-console/console_core/fault_tester.py
+//go:embed assets/system-console/desktop/desktop-session.desktop
+//go:embed assets/system-console/desktop/desktop_profile.py
+//go:embed assets/system-console/terminal_core/desktop.bash
 var consoleAssets embed.FS
 
 type componentPath struct {
@@ -80,6 +83,9 @@ var components = [...]componentPath{
 	{"desktop/workspace_planner.py", "usr/lib/trinity/desktop-hub/workspace_planner.py", "0644"},
 	{"desktop/hub.css", "usr/lib/trinity/desktop-hub/hub.css", "0644"},
 	{"console_core/fault_tester.py", "usr/lib/trinity/system-console/fault_tester.py", "0644"},
+	{"desktop/desktop-session.desktop", "etc/xdg/autostart/desktop-session.desktop", "0644"},
+	{"desktop/desktop_profile.py", "usr/lib/trinity/desktop-hub/desktop_profile.py", "0644"},
+	{"terminal_core/desktop.bash", "usr/lib/trinity/desktop-terminal/desktop.bash", "0644"},
 }
 
 func componentFiles(media fs.FS) (payload, error) {
