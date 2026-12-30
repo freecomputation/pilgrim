@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "system-kernel": {
+    "revision": "28bbecc0b56470728d28a703a84af1aca29161d7f70400feb72607d8c0c605e7",
+    "control": "GNU Linux-libre",
+    "reference": "6.8.0-155.155trisquel39",
+    "release": "6.8.0-155-generic",
+    "first_version": "0.1",
+    "candidate": null
+  },
+  "system-coordinator": {
+    "revision": "a66e1cff326115abf99a4d636af0deb084721caca4e1caabc8389a4c72236a69",
+    "inputs": [
+      {
+        "file": "mind.py",
+        "sha256": "8187577f6946a3be2c94cdb215a00ca6c81d42182f8cc84e063d3d7544d2a84c"
+      },
+      {
+        "file": "trinity_matrix.py",
+        "sha256": "e1c832c5a6d7819ee6b52c611774d76e7474761a8a07c18eeaa3502eb136231e"
+      },
+      {
+        "file": "observations.py",
+        "sha256": "e8dfd77f85f6cc3e21f339f78b808d1fb6f141ca09ee01991a72da8b97e829bb"
+      },
+      {
+        "file": "coordinator.py",
+        "sha256": "9521b38cbd78e127157d39bbc6ae39be627975fb1659882191bac0fd386b0528"
+      },
+      {
+        "file": "records.py",
+        "sha256": "73cf69bdbe26451fc44ecc2cdfde7a56ceba1be8798831818090b6003679afc1"
+      },
+      {
+        "file": "self_repair.py",
+        "sha256": "0c5e6c6c6910bfff32e99fd1754a64f9f5395c9393cc9de149d210713347cadb"
+      },
+      {
+        "file": "tuning.py",
+        "sha256": "a501f170bfd92562a89039cff342043056de71d64e55580d2cf31ed77c280153"
+      },
+      {
+        "file": "system-coordinator",
+        "sha256": "120ab80221587744d3d3079250db7bee24a992d6a79a829b542094db8d668b64"
+      }
+    ]
+  },
+  "workstation-installer": {
+    "preview": "0.1~trial2+x200.4",
+    "interface": "init"
+  },
+  "security-guardian": {
+    "revision": "7b7f5dde3c927615da89e7c332482abfe50fac18112c17916127be006ed8979e",
+    "version": "0.5.0",
+    "bytes": 319705,
+    "sha256": "1ef3f44c95287537959861605bb93fd1591f8f01a7f617c48da418efb776ae6e",
+    "source_revision": "a1a3e584b52eaf7879637b3a36e5b7700f904e36733b97f771ae4d92ccb401be"
+  }
+}

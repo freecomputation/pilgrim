@@ -310,7 +310,7 @@ func trialScene(phase, tick int, preview, hardware bool) page {
 	if preview {
 		p.center(20, ice, " PREVIEW ONLY   /   NO SYSTEM CHANGES ")
 	} else if phase == len(stages) {
-		p.center(20, mint, " VERIFIED   /   SAVE YOUR WORK AND REBOOT WHEN READY ")
+		p.center(20, mint, " VERIFIED   /   TRINITY WORKBENCH AND GILEAD ARE READY ")
 	} else if hardware {
 		p.center(20, steel, " IN-PLACE INSTALLATION   /   PHYSICAL X200 ")
 	} else {
@@ -383,7 +383,7 @@ func (t *term) panel(phase int, preview bool) {
 		} else if preview {
 			fmt.Fprintln(t.out, "Rehearsal complete. Your system has not changed.")
 		} else {
-			fmt.Fprintln(t.out, "You are now using Trinity GNU/Linux.\nSave your work and reboot when ready.")
+			fmt.Fprintln(t.out, "You are now using Trinity GNU/Linux.\nGilead is ready. Session services start at the next sign-in.")
 		}
 		return
 	}

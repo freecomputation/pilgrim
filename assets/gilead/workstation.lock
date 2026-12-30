@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "package": "trinity-workstation",
+  "files": [
+    {
+      "source": "system-console",
+      "path": "usr/bin/system-console",
+      "mode": "0755",
+      "sha256": "f6ae4f98019b7b4c8d25b7190ed410547a6d66e2fd9f95a5d4a996e0ee8bf343"
+    },
+    {
+      "source": "system-coordinator",
+      "path": "usr/bin/system-coordinator",
+      "mode": "0755",
+      "sha256": "120ab80221587744d3d3079250db7bee24a992d6a79a829b542094db8d668b64"
+    },
+    {
+      "source": "desktop/gilead.desktop",
+      "path": "usr/share/applications/gilead.desktop",
+      "mode": "0644",
+      "sha256": "93c3f9a2299b87dd592abfb97272205b6e6a6293935e4aab1f5212ecb849fd54"
+    },
+    {
+      "source": "desktop/system-coordinator.desktop",
+      "path": "etc/xdg/autostart/system-coordinator.desktop",
+      "mode": "0644",
+      "sha256": "ad61f9e27915223c0123cde62b82c386d09b0079afeb3b8e75e8bf1eb14c346c"
+    },
+    {
+      "source": "gilead_core/catalog.json",
+      "path": "usr/lib/trinity/gilead/catalog.json",
+      "mode": "0644",
+      "sha256": "e32d69ba687fd330f2ea6d245d1aaab82d4e8f44ca81b41516c52844205b7500"
+    },
+    {
+      "source": "gilead_core/mind.py",
+      "path": "usr/lib/trinity/gilead/mind.py",
+      "mode": "0644",
+      "sha256": "8187577f6946a3be2c94cdb215a00ca6c81d42182f8cc84e063d3d7544d2a84c"
+    },
+    {
+      "source": "gilead_core/trinity_matrix.py",
+      "path": "usr/lib/trinity/gilead/trinity_matrix.py",
+      "mode": "0644",
+      "sha256": "e1c832c5a6d7819ee6b52c611774d76e7474761a8a07c18eeaa3502eb136231e"
+    },
+    {
+      "source": "gilead_core/observations.py",
+      "path": "usr/lib/trinity/gilead/observations.py",
+      "mode": "0644",
+      "sha256": "e8dfd77f85f6cc3e21f339f78b808d1fb6f141ca09ee01991a72da8b97e829bb"
+    },
+    {
+      "source": "gilead_core/coordinator.py",
+      "path": "usr/lib/trinity/gilead/coordinator.py",
+      "mode": "0644",
+      "sha256": "9521b38cbd78e127157d39bbc6ae39be627975fb1659882191bac0fd386b0528"
+    },
+    {
+      "source": "gilead_core/records.py",
+      "path": "usr/lib/trinity/gilead/records.py",
+      "mode": "0644",
+      "sha256": "73cf69bdbe26451fc44ecc2cdfde7a56ceba1be8798831818090b6003679afc1"
+    },
+    {
+      "source": "gilead_core/self_repair.py",
+      "path": "usr/lib/trinity/gilead/self_repair.py",
+      "mode": "0644",
+      "sha256": "0c5e6c6c6910bfff32e99fd1754a64f9f5395c9393cc9de149d210713347cadb"
+    },
+    {
+      "source": "gilead_core/tuning.py",
+      "path": "usr/lib/trinity/gilead/tuning.py",
+      "mode": "0644",
+      "sha256": "a501f170bfd92562a89039cff342043056de71d64e55580d2cf31ed77c280153"
+    },
+    {
+      "source": "gilead_core/rehearsal.py",
+      "path": "usr/lib/trinity/gilead/rehearsal.py",
+      "mode": "0644",
+      "sha256": "59b1580c410c5e9593eb78ce6bad5c36e16793e109b3d88cfd470688703b3114"
+    },
+    {
+      "source": "gilead_core/wires.py",
+      "path": "usr/lib/trinity/gilead/wires.py",
+      "mode": "0644",
+      "sha256": "ce574716b69801420c17434733e9645df13c17bd55f484e9fd492bb3347aa604"
+    },
+    {
+      "source": "gilead_core/playback.py",
+      "path": "usr/lib/trinity/gilead/playback.py",
+      "mode": "0644",
+      "sha256": "36f44c5b13c8a93ca9d7077bb83fb7ab38b995a2d813de536b8adcd171f0a34b"
+    },
+    {
+      "source": "gilead_core/layout.py",
+      "path": "usr/lib/trinity/gilead/layout.py",
+      "mode": "0644",
+      "sha256": "b7951ca1573d93e8a3d0b9ee1f3129396d39ff225f5212c52d0a3a4896f8ede3"
+    },
+    {
+      "source": "gilead_core/console.py",
+      "path": "usr/lib/trinity/gilead/console.py",
+      "mode": "0644",
+      "sha256": "77ba1b010b481c82dbab4cd4315c22746c2f4eeb1e16e85497ec16636e8a725e"
+    },
+    {
+      "source": "gilead_core/patches.py",
+      "path": "usr/lib/trinity/gilead/patches.py",
+      "mode": "0644",
+      "sha256": "f0d0fb186fe3a3c3b1d1f5bc8f1f248cb88c0b05ede4ec1ff926edd7891b8b46"
+    },
+    {
+      "source": "gilead_core/release_monitor.py",
+      "path": "usr/lib/trinity/gilead/release_monitor.py",
+      "mode": "0644",
+      "sha256": "56b54a6e6b4c11525499c5166fe24ccac7ab957b9de99b3e8bcd6a2512540892"
+    }
+  ]
+}

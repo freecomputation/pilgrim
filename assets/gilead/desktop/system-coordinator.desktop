@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Trinity System Coordinator
+Comment=Observe workstation readiness and keep the private decision history
+Exec=/usr/bin/system-coordinator session
+TryExec=/usr/bin/system-coordinator
+OnlyShowIn=MATE;
+Terminal=false
+NoDisplay=true

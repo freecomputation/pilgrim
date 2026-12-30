@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gilead
+GenericName=Trinity system console
+Comment=Rehearse changes, inspect the workstation and review security updates
+Icon=trinity
+Exec=/usr/bin/system-console
+TryExec=/usr/bin/system-console
+Terminal=true
+Categories=System;Monitor;
+Keywords=Trinity;Gilead;repairs;simulation;kernel;updates;

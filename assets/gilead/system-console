@@ -1,0 +1,151 @@
+#!/usr/bin/python3 -I
+"""Gilead, the system console for Trinity GNU/Linux."""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / 'lib/trinity/gilead' if HERE.name == 'bin' else HERE / 'gilead_core'
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(CORE))
+
+from mind import MESSAGES
+from rehearsal import CASES, simulate
+from wires import WIRES, injection
+
+
+def emit(report):
+    print(json.dumps(report, ensure_ascii=True, sort_keys=True))
+
+
+def show_trace(result, as_json):
+    if as_json:
+        emit(result)
+        return
+    print('GILEAD   REHEARSAL ONLY   ' + CASES[result['case']][0])
+    for step in result['steps']:
+        print('%03d  %-21s %-8s %s' % (step['index'] + 1, step['block'],
+                                        step['kind'], step['operation']))
+        if step['reason']:
+            print('     ' + step['reason'])
+        if step['kind'] == 'hold':
+            for key in step['choice']['reasons']:
+                print('     ' + MESSAGES[key])
+    print('Simulated outcome    ' + result['outcome'])
+
+
+def exercise(args, parser):
+    if args.case == 'all':
+        if args.wire or args.at or args.value or args.duration:
+            parser.error('select a single case before editing its wires')
+        cases = []
+        for name, (title, expected) in CASES.items():
+            result = simulate(name)
+            match = result['outcome'] == expected
+            cases.append({'case': name, 'outcome': result['outcome'], 'matches': match})
+            if not args.json:
+                print('%-6s %-32s %s' % ('PASS' if match else 'FAIL', title, result['outcome']))
+        if args.json:
+            emit({'simulation': True, 'cases': cases})
+        else:
+            print('Rehearsal only. No systems changed.')
+        return 0 if all(case['matches'] for case in cases) else 1
+    base = simulate(args.case)
+    edit = None
+    if args.wire is not None or args.at is not None or args.value or args.duration is not None:
+        if not args.wire or not args.at or not 1 <= args.at <= len(base['steps']):
+            parser.error('provide --wire NAME and --at INSTRUCTION within this case')
+        try:
+            edit = injection(args.wire, args.at - 1, args.value or 'disconnected', args.duration)
+        except ValueError:
+            parser.error('incompatible wire value or duration')
+    result = simulate(args.case, edit) if edit else base
+    show_trace(result, args.json)
+    return 0
+
+
+def packages(args):
+    from patches import open_manager, report_lines, scan
+    before = scan()
+    if not args.open:
+        if args.json:
+            emit(before)
+        else:
+            for line in report_lines(before):
+                print(line)
+        return 0 if before['status'] == 'cached index' else 1
+    print('Opening the distribution updater. Review its complete transaction there.', flush=True)
+    status = open_manager()
+    after = scan()
+    print('Candidates before    %d    after    %d' %
+          (len(before['packages']), len(after['packages'])))
+    for line in report_lines(after):
+        print(line)
+    print('Closing the updater does not prove an installation completed.')
+    return int(bool(status or after['status'] != 'cached index' or after['packages']
+                    or after.get('audit') != 'no issues reported'))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command')
+    lab = sub.add_parser('simulate', help='rehearse without reading or changing the host')
+    lab.add_argument('case', choices=list(CASES) + ['all'], nargs='?', default='conversion')
+    lab.add_argument('--wire', choices=WIRES)
+    lab.add_argument('--at', type=int, help='one-based instruction number')
+    lab.add_argument('--value', help='disconnected, stale or a value accepted by that wire')
+    lab.add_argument('--duration', type=int, help='how many instructions the change lasts')
+    patch = sub.add_parser('patches', help='review Ecne security candidates')
+    patch.add_argument('--open', action='store_true', help='open the graphical distribution updater')
+    status = sub.add_parser('status', help='inspect current system observations')
+    releases = sub.add_parser('release-monitor', help='explicit online check of public release metadata')
+    for command in (lab, patch, status, releases):
+        command.add_argument('--json', action='store_true')
+    args = parser.parse_args()
+    if args.command == 'simulate':
+        return exercise(args, parser)
+    if args.command == 'patches':
+        if args.open and args.json:
+            parser.error('the graphical updater requires an interactive invocation')
+        if args.open and not (sys.stdin.isatty() and sys.stdout.isatty()):
+            parser.error('open the updater in a local desktop terminal')
+        return packages(args)
+    if args.command == 'release-monitor':
+        from release_monitor import lookup
+        report = lookup()
+        if args.json:
+            emit(report)
+        else:
+            print('freecomputation/trinity   ' + (report['release'] or '-') + '   ' + report['status'])
+            print('Development preview. No package was fetched or installed.')
+        return 0
+    if args.command == 'status':
+        from console import diagnostic_lines, inspect
+        if args.json:
+            emit(inspect())
+        else:
+            print('\n'.join(diagnostic_lines()))
+        return 0
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        parser.print_help()
+        return 0
+    import curses
+    from console import run
+    try:
+        curses.wrapper(run)
+        return 0
+    except curses.error:
+        print('Terminal unavailable. Try system-console simulate.', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, ImportError):
+        print('Gilead could not access the requested local component.', file=sys.stderr)
+        sys.exit(2)

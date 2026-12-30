@@ -92,7 +92,7 @@ func trial(t *term, graphics string) error {
 	}
 	if state != installed {
 		fmt.Fprintln(t.out, "Install the local trial package with sudo. It includes this executable,")
-		fmt.Fprintln(t.out, "the Trinity identity, Workbench launcher, GTK, icons and window theme.")
+		fmt.Fprintln(t.out, "Trinity identity, Workbench, Gilead, user session coordinator and themes.")
 	}
 	if !before.active() {
 		fmt.Fprintln(t.out, "Apply the theme to this MATE account. Keep the existing wallpaper.")
@@ -201,7 +201,7 @@ func finish(t *term, graphics string) {
 	}
 	t.motion = false
 	t.panel(len(stages), false)
-	fmt.Fprintln(t.out, "Workstation verified. Trinity Workbench is available in the applications menu.")
+	fmt.Fprintln(t.out, "Workstation verified. Open Trinity Workbench or Gilead from the applications menu.")
 }
 
 // Revalidate the observed state after consent and any package assembly.

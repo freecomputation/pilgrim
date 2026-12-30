@@ -35,7 +35,7 @@ func TestPlainRehearsal(t *testing.T) {
 	}
 	out.Reset()
 	screen.panel(len(stages), false)
-	if !strings.Contains(out.String(), success) || !strings.Contains(out.String(), "reboot when ready") {
+	if !strings.Contains(out.String(), success) || !strings.Contains(out.String(), "Gilead is ready") || strings.Contains(out.String(), "reboot when ready") {
 		t.Fatal("missing final instructions")
 	}
 }

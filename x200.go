@@ -133,7 +133,7 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 	fmt.Fprintln(t.out, "\nPhysical ThinkPad X200  /  installed Ecne desktop")
 	if p.state != installed {
 		fmt.Fprintln(t.out, "Preserve the Trisquel identity link and install the signed Trinity workstation package with sudo.")
-		fmt.Fprintln(t.out, "The package provides the Trinity identity, Pilgrim, Workbench, icons and themes.")
+		fmt.Fprintln(t.out, "Includes Trinity identity, Pilgrim, Workbench, Gilead, session coordinator and themes.")
 	}
 	if !p.appearance.active() {
 		fmt.Fprintln(t.out, "Set this account's GTK, icon and window themes. Keep the wallpaper.")

@@ -31,6 +31,8 @@ commands inside the guest only.
 | Conversion | Repeat and confirm once in the guest. No separate plan or verify command is needed to complete conversion. Check that the terminal displays actual package output and waits for verification before the film and final message. |
 | Preservation | Compare the wallpaper filename, placement and opacity, synthetic user files, existing package states, and hashes of readable boot, APT and AppArmor files. Include `/etc/fstab` and `/usr/lib/os-release`. Only the new package should change the inventory. |
 | Appearance | Check active and inactive window borders, panel icon, GTK appearance, Workbench launch, and the original background. |
+| Gilead | In the guest, open Gilead. Run `system-console simulate all`. Verify all cases pass. Compare an original trace with a disconnected wire. |
+| Startup | Sign into MATE again. Check `system-coordinator status` and `system-coordinator history`. Stop the guest and verify a complete restoration. Confirm other desktops did not start the coordinator. |
 | Verification | Run `pilgrim verify` from the installed package and the original reviewed copy. Compare `/usr/bin/pilgrim` with the original executable. Run `dpkg --audit`. |
 | Repeat | A second matching invocation should report verification, skip sudo and leave no package staging directory. |
 | Restart | Power off, start the same guest disk, sign into MATE and repeat verification, preservation and launcher checks. |

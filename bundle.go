@@ -65,6 +65,13 @@ func workstationFiles(binary []byte) (payload, error) {
 		}
 		files = append(files, installedFile{asset.dst, 0644, data})
 	}
+	extra, err := componentFiles(gileadAssets)
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, extra...)
+	files = append(files, installedFile{"/usr/bin/workstation-installer", 0755,
+		[]byte("#!/bin/sh\nexec /usr/bin/pilgrim \"$@\"\n")})
 	var sums bytes.Buffer
 	for _, f := range files {
 		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256(f.data), strings.TrimPrefix(f.name, "/"))
@@ -101,7 +108,7 @@ Maintainer: Trinity development <trial@example.invalid>
 Installed-Size: %d
 Depends: %s
 Description: Trinity GNU/Linux workstation trial for Trisquel Ecne
- Pilgrim, MATE appearance and distribution identity for offline guest tests.
+ Pilgrim, Gilead, system coordinator, MATE appearance and distribution identity.
 `, workstation, version, kb, strings.Join(required, ", ")))
 }
 

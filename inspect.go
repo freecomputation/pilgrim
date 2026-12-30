@@ -303,7 +303,7 @@ func database() finding {
 }
 
 var required = []string{"mate-session-manager", "mate-panel", "mate-terminal", "marco", "greybird-gtk-theme",
-	"trisquel-icon-theme", "libglib2.0-bin", "dconf-gsettings-backend", "sudo"}
+	"trisquel-icon-theme", "libglib2.0-bin", "dconf-gsettings-backend", "sudo", "python3"}
 var optional = []string{"build-essential", "git", "gdb", "pkg-config", "guix", "qemu-system-x86"}
 
 func packages(r io.Reader) (map[string]bool, error) {

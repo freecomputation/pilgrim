@@ -43,6 +43,26 @@ func TestPayloadAllowlist(t *testing.T) {
 		"/usr/share/icons/Trinity/scalable/places/distributor-logo.svg",
 		"/usr/share/icons/Trinity/scalable/apps/trinity.svg",
 		"/usr/share/pixmaps/trinity.svg",
+		"/usr/bin/system-console",
+		"/usr/bin/system-coordinator",
+		"/usr/share/applications/gilead.desktop",
+		"/etc/xdg/autostart/system-coordinator.desktop",
+		"/usr/lib/trinity/gilead/catalog.json",
+		"/usr/lib/trinity/gilead/mind.py",
+		"/usr/lib/trinity/gilead/trinity_matrix.py",
+		"/usr/lib/trinity/gilead/observations.py",
+		"/usr/lib/trinity/gilead/coordinator.py",
+		"/usr/lib/trinity/gilead/records.py",
+		"/usr/lib/trinity/gilead/self_repair.py",
+		"/usr/lib/trinity/gilead/tuning.py",
+		"/usr/lib/trinity/gilead/rehearsal.py",
+		"/usr/lib/trinity/gilead/wires.py",
+		"/usr/lib/trinity/gilead/playback.py",
+		"/usr/lib/trinity/gilead/layout.py",
+		"/usr/lib/trinity/gilead/console.py",
+		"/usr/lib/trinity/gilead/patches.py",
+		"/usr/lib/trinity/gilead/release_monitor.py",
+		"/usr/bin/workstation-installer",
 		"/usr/share/trinity-workstation/files.sha256",
 	}
 	if len(files) != len(allowed) {
@@ -51,7 +71,7 @@ func TestPayloadAllowlist(t *testing.T) {
 	var sums strings.Builder
 	for i, f := range files {
 		mode := os.FileMode(0644)
-		if i == 0 {
+		if strings.HasPrefix(allowed[i], "/usr/bin/") {
 			mode = 0755
 		}
 		if f.name != allowed[i] || len(f.data) == 0 || f.mode != mode {

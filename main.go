@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial2+x200.3"
+const version = "0.1~trial2+x200.4"
 
 func run(args []string) int {
 	action := "plan"
@@ -23,7 +23,7 @@ func run(args []string) int {
 	details := opts.Bool("details", false, "show technical drawings and readings during preview or init")
 	graphics := opts.String("graphics", "auto", "film renderer (auto, cells or kitty)")
 	opts.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage  pilgrim plan [--x200] [options]\n       pilgrim [preview|verify|welcome|version] [options]\n       pilgrim init [--trial | --x200] [options]\n       pilgrim candidate --x200")
+		fmt.Fprintln(os.Stderr, "Usage  workstation-installer plan [--x200] [options]\n       workstation-installer [preview|verify|welcome|version] [options]\n       workstation-installer init [--trial | --x200] [options]\n       workstation-installer candidate --x200")
 		fmt.Fprintln(os.Stderr, "A prepared kit selects its target. Other builds need --trial or --x200.")
 		opts.PrintDefaults()
 	}

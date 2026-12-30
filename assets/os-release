@@ -9,5 +9,5 @@ UBUNTU_CODENAME=noble
 VARIANT="Trinity Workstation Trial"
 VARIANT_ID=trinity
 HOME_URL="https://github.com/freecomputation/trinity"
-BUG_REPORT_URL="https://github.com/freecomputation/pilgrim/issues"
+BUG_REPORT_URL="https://github.com/freecomputation/workstation-installer/issues"
 LOGO=trinity
