@@ -1,6 +1,39 @@
+<div align="center">
+
+<img src="assets/seal.svg" width="100" height="100" alt="Trinity seal">
+
 # Pilgrim
 
-Pilgrim is the Go installer for the [Trinity GNU/Linux](https://github.com/freecomputation/trinity) workstation trial. It starts inside an installed Trisquel 12 Ecne amd64 MATE desktop. You can check readiness and watch the film without changing your system.
+**From Trisquel to [Trinity GNU/Linux](https://github.com/freecomputation/trinity)**
+
+[Guest rehearsal](TRIAL.md) · [X200 release guide](X200.md) · [Recovery](RECOVERY.md) · [Noqed](https://github.com/freecomputation/noqed)
+
+</div>
+
+Pilgrim prepares the Trinity workstation inside an installed Trisquel 12
+Ecne amd64 MATE desktop. It checks the machine, verifies Noqed, prepares
+the package, applies the desktop changes and verifies the result.
+
+## Start in a prepared guest
+
+> **Make sure you have backed up your files**
+
+In the local MATE Terminal of a prepared disposable guest, run
+
+```sh
+/opt/trial/pilgrim init
+```
+
+The kit identifies its target. Read the proposed changes. Enter alone
+cancels. A single confirmation starts the change, and the system handles
+any administrator authentication. Pilgrim verifies the result automatically.
+Save your work and restart when ready. Trinity Workbench is available from
+the applications menu.
+
+A separate plan, rehearsal or second verification is optional. The approved
+X200 kit uses the same `init` command at its own location. See the
+[release requirements](X200.md) before a physical trial. An arbitrary build
+has no default target.
 
 **Source preview. The unsigned build is for disposable guests only.** The
 [physical X200 path](X200.md) requires a separately authenticated release and
@@ -86,8 +119,8 @@ Follow the [acceptance and recovery checks](TRIAL.md) for repeatable testing.
 
 1. Make a **disposable** Ecne amd64 MATE guest with an ordinary desktop administrator. Boot from its installed disk. Keep the network disconnected, with no host disks, credential forwarding or personal folders attached. Prove that you can restore a clean snapshot. The VM check cannot determine whether a guest is safe to discard.
 2. Provide the reviewed executable and the separate verified Noqed bundle on read-only test media, or use the installed reference above. Run as the ordinary MATE user in MATE Terminal. Never run the checkout or Pilgrim as root. If `plan` reports a hold, address it before proceeding. The trial expects the standard Ecne desktop, including Greybird, the Trisquel icons, dconf and sudo.
-3. Run `./build/pilgrim init --trial`. Read the proposed changes. An empty line cancels. Only the exact interactive confirmation proceeds. Authenticate at the guest's own sudo prompt. No confirmation or password is accepted as a command-line argument.
-4. After verification, save your work and restart the guest when ready. Run `pilgrim verify` in MATE again. You can also open **Trinity Workbench** from the applications menu. Repeating the same installation verifies the matching installation without reinstalling it. Keep the original reviewed executable for a second independent byte comparison with `./build/pilgrim verify`.
+3. Run `/opt/trial/pilgrim init` from the prepared kit or `./build/pilgrim init --trial` from a guest development build. Read the proposed changes. An empty line cancels. Only the exact interactive confirmation proceeds. Authenticate at the guest's own sudo prompt. No confirmation or password is accepted as a command-line argument.
+4. After verification, save your work and restart the guest when ready. For acceptance testing, run `pilgrim verify` in MATE again. You can also open **Trinity Workbench** from the applications menu. Repeating the same installation verifies the matching installation without reinstalling it. Keep the original reviewed executable for a second independent byte comparison with `./build/pilgrim verify`.
 
 When needed, Pilgrim asks sudo to validate once after consent and uses
 noninteractive sudo for the actual operations. Guest-only repair uses the

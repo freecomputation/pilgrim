@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial2+x200.2"
+const version = "0.1~trial2+x200.3"
 
 func run(args []string) int {
 	action := "plan"
@@ -23,7 +23,8 @@ func run(args []string) int {
 	details := opts.Bool("details", false, "show technical drawings and readings during preview or init")
 	graphics := opts.String("graphics", "auto", "film renderer (auto, cells or kitty)")
 	opts.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage  pilgrim plan [--x200] [options]\n       pilgrim [preview|verify|welcome|version] [options]\n       pilgrim init (--trial | --x200) [options]\n       pilgrim candidate --x200")
+		fmt.Fprintln(os.Stderr, "Usage  pilgrim plan [--x200] [options]\n       pilgrim [preview|verify|welcome|version] [options]\n       pilgrim init [--trial | --x200] [options]\n       pilgrim candidate --x200")
+		fmt.Fprintln(os.Stderr, "A prepared kit selects its target. Other builds need --trial or --x200.")
 		opts.PrintDefaults()
 	}
 	if err := opts.Parse(args); err != nil {
@@ -31,6 +32,11 @@ func run(args []string) int {
 			return 0
 		}
 		return 2
+	}
+	if action == "init" {
+		if path, err := os.Executable(); err == nil {
+			*testGuest, *hardware = initTarget(opts, path, *testGuest, *hardware)
+		}
 	}
 	if opts.NArg() != 0 || !validTarget(action, *testGuest, *hardware) || (*details && action != "init" && action != "preview") || (*graphics != "auto" && *graphics != "cells" && *graphics != "kitty") {
 		opts.Usage()
@@ -107,6 +113,23 @@ func run(args []string) int {
 	}
 	return 0
 }
+
+// Only a kit at its established path has a default for init. An explicit
+// flag, including --trial=false, always takes precedence. The existing
+// guest and X200 checks and interactive confirmations still run in full.
+func initTarget(opts *flag.FlagSet, path string, guest, hardware bool) (bool, bool) {
+	explicit := false
+	opts.Visit(func(f *flag.Flag) {
+		if f.Name == "trial" || f.Name == "x200" {
+			explicit = true
+		}
+	})
+	if explicit {
+		return guest, hardware
+	}
+	return path == "/opt/trial/pilgrim", path == kitProgram
+}
+
 func validTarget(action string, guest, hardware bool) bool {
 	switch action {
 	case "init":

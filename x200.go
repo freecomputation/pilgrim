@@ -96,7 +96,7 @@ func x200Readiness(files payload) (report, x200Plan) {
 	} else {
 		plan.digest = digest
 		checks = append(checks, finding{okLevel, "Release", "Signed X200 kit matches the approved files."},
-			finding{note, "Recovery", "Confirm the recorded recovery checks still apply to this machine."})
+			finding{note, "Recovery", "Recovery approval is on file for this release."})
 	}
 	return checks, plan
 }
@@ -140,9 +140,7 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 	}
 	fmt.Fprintln(t.out, "Keep the kernel, boot, disks, accounts, APT, AppArmor and Noqed policy unchanged.")
 	fmt.Fprintln(t.out, "No automatic restart. Removing the package alone cannot restore Trisquel.")
-	fmt.Fprintln(t.out, "Confirm your tested offline backup, rescue boot, local console and recovery instructions.")
-	fmt.Fprint(t.out, "Type CONVERT X200 to confirm and proceed, or press Enter to cancel  ")
-	if !confirmText(input, "CONVERT X200") {
+	if !confirm(t.out, input, "CONVERT X200") {
 		fmt.Fprintln(t.out, "Cancelled. No changes made.")
 		return false, nil
 	}
@@ -236,7 +234,7 @@ func x200(t *term, graphics string, install bool) int {
 		return 1
 	}
 	if !install {
-		t.say(note, "Init", "Review recovery and use the approved kit in MATE Terminal.")
+		t.say(note, "Init", "Use the approved kit in MATE Terminal.")
 		return 0
 	}
 	exe, e := os.Stat("/proc/self/exe")

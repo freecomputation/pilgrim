@@ -24,10 +24,11 @@ commands inside the guest only.
 | Optional rehearsal | `pilgrim preview` labels every scene. Enter or Ctrl+C restores the terminal. Plain output contains no escapes and no installation claim. |
 | Live graphics | Use a maximized UTF-8 MATE Terminal. A single red cue follows consent and any authentication. No cue on refusal, cancellation or a matching rerun. Resize during a drawing and verify the next result remains readable. |
 | Output | Compare `--details`, `--still` and `--plain`. Diagnostic output must remain visible. A failed check must never produce a success receipt. |
-| Cancellation | Run `pilgrim init --trial` in MATE Terminal and press Enter at confirmation. The original link remains, no package or diversion appears, and there is no administrator prompt. |
+| Target | From the read-only kit, `/opt/trial/pilgrim init` selects only the guest. A standalone build needs `--trial`. Reject conflicting flags and unknown locations without an explicit target. |
+| Cancellation | Run `/opt/trial/pilgrim init` in MATE Terminal. Expect **Make sure you have backed up your files** once. Press Enter at confirmation. The original link remains, no package or diversion appears, and there is no administrator prompt. |
 | Noqed | The five kernel readings and verified Noqed report agree. A compliant guest skips repair. Test low readings only in the Go fixtures. Never lower a live setting. |
 | Refusal | On another clean copy, omit the bundle or use different bytes. Expect a hold before authentication or any package or appearance changes. |
-| Conversion | Repeat and confirm in the guest. Check that the terminal displays actual package output and waits for verification before the film and final message. |
+| Conversion | Repeat and confirm once in the guest. No separate plan or verify command is needed to complete conversion. Check that the terminal displays actual package output and waits for verification before the film and final message. |
 | Preservation | Compare the wallpaper filename, placement and opacity, synthetic user files, existing package states, and hashes of readable boot, APT and AppArmor files. Include `/etc/fstab` and `/usr/lib/os-release`. Only the new package should change the inventory. |
 | Appearance | Check active and inactive window borders, panel icon, GTK appearance, Workbench launch, and the original background. |
 | Verification | Run `pilgrim verify` from the installed package and the original reviewed copy. Compare `/usr/bin/pilgrim` with the original executable. Run `dpkg --audit`. |

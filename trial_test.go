@@ -4,6 +4,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"flag"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -11,12 +13,78 @@ import (
 
 func TestExactConfirmation(t *testing.T) {
 	for _, s := range []string{"", "y\n", "TRINITY TRIAL", "trinity trial\n", " TRINITY TRIAL\n", "TRINITY TRIAL \n", "TRINITY TRIAL\000\n", strings.Repeat("A", 80) + "\n"} {
-		if confirm(strings.NewReader(s)) {
+		if confirm(io.Discard, strings.NewReader(s), "TRINITY TRIAL") {
 			t.Errorf("accepted %q", s)
 		}
 	}
-	if !confirm(strings.NewReader("TRINITY TRIAL\n")) {
+	if !confirm(io.Discard, strings.NewReader("TRINITY TRIAL\n"), "TRINITY TRIAL") {
 		t.Fatal("explicit confirmation failed")
+	}
+}
+
+func TestInitFromKit(t *testing.T) {
+	for _, tc := range []struct {
+		path            string
+		args            []string
+		guest, hardware bool
+	}{
+		{"/opt/trial/pilgrim", nil, true, false},
+		{kitProgram, nil, false, true},
+		{kitProgram, []string{"--plain"}, false, true},
+		{program, nil, false, false},
+		{"/tmp/pilgrim", nil, false, false},
+		{"/tmp/opt/trial/pilgrim", nil, false, false},
+		{kitProgram, []string{"--x200=false"}, false, false},
+		{kitProgram, []string{"--trial=false"}, false, false},
+		{kitProgram, []string{"--trial"}, true, false},
+		{"/opt/trial/pilgrim", []string{"--x200"}, false, true},
+		{kitProgram, []string{"--trial", "--x200"}, true, true},
+	} {
+		flags := flag.NewFlagSet("init", flag.ContinueOnError)
+		guest := flags.Bool("trial", false, "")
+		hardware := flags.Bool("x200", false, "")
+		flags.Bool("plain", false, "")
+		if err := flags.Parse(tc.args); err != nil {
+			t.Fatal(err)
+		}
+		g, h := initTarget(flags, tc.path, *guest, *hardware)
+		if g != tc.guest || h != tc.hardware || validTarget("init", g, h) != (tc.guest != tc.hardware) {
+			t.Fatalf("unexpected target for %s %v", tc.path, tc.args)
+		}
+	}
+}
+
+func TestBackupWarningBeforeOneConfirmation(t *testing.T) {
+	const warning = "Make sure you have backed up your files\n"
+	for _, phrase := range []string{"TRINITY TRIAL", "CONVERT X200"} {
+		for _, input := range []string{"\n", "yes\n", phrase + "\n"} {
+			var out bytes.Buffer
+			ok := confirm(&out, strings.NewReader(input), phrase)
+			if ok != (input == phrase+"\n") || strings.Count(out.String(), warning) != 1 ||
+				!strings.HasPrefix(out.String(), warning+"Type "+phrase) {
+				t.Fatalf("unexpected prompt for %q", phrase)
+			}
+		}
+	}
+}
+
+type failedPrompt struct{ writes int }
+
+func (p *failedPrompt) Write(b []byte) (int, error) {
+	if p.writes == 0 {
+		return 0, io.ErrClosedPipe
+	}
+	p.writes--
+	return len(b), nil
+}
+
+func TestFailedPromptNeverReadsConsent(t *testing.T) {
+	for _, writes := range []int{0, 1} {
+		input := strings.NewReader("CONVERT X200\n")
+		before := input.Len()
+		if confirm(&failedPrompt{writes}, input, "CONVERT X200") || input.Len() != before {
+			t.Fatal("accepted or consumed consent after a failed prompt")
+		}
 	}
 }
 

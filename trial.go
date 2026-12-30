@@ -22,11 +22,13 @@ func interactive(t *term) bool {
 	return e == nil && f == nil && in.Mode()&os.ModeCharDevice != 0 && os.SameFile(in, out) && t.measure()
 }
 
-func confirm(r io.Reader) bool {
-	return confirmText(r, "TRINITY TRIAL")
-}
-
-func confirmText(r io.Reader, phrase string) bool {
+func confirm(out io.Writer, r io.Reader, phrase string) bool {
+	if _, err := fmt.Fprintln(out, "Make sure you have backed up your files"); err != nil {
+		return false
+	}
+	if _, err := fmt.Fprintf(out, "Type %s to proceed, or press Enter to cancel  ", phrase); err != nil {
+		return false
+	}
 	answer, err := bufio.NewReader(io.LimitReader(r, 64)).ReadString('\n')
 	return err == nil && answer == phrase+"\n"
 }
@@ -97,8 +99,7 @@ func trial(t *term, graphics string) error {
 	}
 	fmt.Fprintln(t.out, "No upgrades, partition changes, kernel switch or automatic restart.")
 	fmt.Fprintln(t.out, "To recover, power off and restore your guest snapshot.")
-	fmt.Fprint(t.out, "\nType TRINITY TRIAL to proceed, or press Enter to cancel  ")
-	if !confirm(os.Stdin) {
+	if !confirm(t.out, os.Stdin, "TRINITY TRIAL") {
 		fmt.Fprintln(t.out, "Cancelled. No changes made.")
 		return nil
 	}
@@ -200,7 +201,7 @@ func finish(t *term, graphics string) {
 	}
 	t.motion = false
 	t.panel(len(stages), false)
-	fmt.Fprintln(t.out, "Workstation verified. Run pilgrim verify after signing in again.")
+	fmt.Fprintln(t.out, "Workstation verified. Trinity Workbench is available in the applications menu.")
 }
 
 // Revalidate the observed state after consent and any package assembly.
