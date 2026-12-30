@@ -42,6 +42,7 @@ type page [rows][cols]cell
 type term struct {
 	out                     io.Writer
 	rich, motion, rgb       bool
+	hardware                bool
 	width, height, previous int
 }
 
@@ -230,11 +231,16 @@ var descriptions = []string{
 }
 
 func scene(phase, tick int, preview bool) page {
+	return trialScene(phase, tick, preview, false)
+}
+func trialScene(phase, tick int, preview, hardware bool) page {
 	var p page
 	p.line(0, "╭", "╮")
 	p.put(3, 0, gold, " ✦  PILGRIM ")
 	if preview {
 		p.put(48, 0, ice, " VISUAL REHEARSAL  /  0.1 ")
+	} else if hardware {
+		p.put(54, 0, ice, " TRINITY  /  X200 ")
 	} else {
 		p.put(54, 0, ice, " TRINITY  /  TRIAL ")
 	}
@@ -291,7 +297,7 @@ func scene(phase, tick int, preview bool) page {
 	p.put(3, 16, gold, strings.Repeat("━", lit))
 	if phase < len(stages) {
 		p.put(3+lit+tick%11, 16, ice, "✦")
-		p.center(18, ivory, descriptions[phase])
+		p.center(18, ivory, stageText(phase, hardware))
 	} else if preview {
 		p.center(18, gold, "Rehearsal complete. Your system has not changed.")
 	} else {
@@ -302,10 +308,18 @@ func scene(phase, tick int, preview bool) page {
 		p.center(20, ice, " PREVIEW ONLY   /   NO SYSTEM CHANGES ")
 	} else if phase == len(stages) {
 		p.center(20, mint, " VERIFIED   /   SAVE YOUR WORK AND REBOOT WHEN READY ")
+	} else if hardware {
+		p.center(20, steel, " IN-PLACE INSTALLATION   /   PHYSICAL X200 ")
 	} else {
 		p.center(20, steel, " IN-PLACE INSTALLATION   /   DISPOSABLE GUEST ")
 	}
 	return p
+}
+func stageText(phase int, hardware bool) string {
+	if hardware && phase == 2 {
+		return "Check the signed package against the local build"
+	}
+	return descriptions[phase]
 }
 func (t *term) welcomeCard() {
 	if !t.rich {
@@ -362,7 +376,7 @@ func (t *term) panel(phase int, preview bool) {
 	}
 	if !t.rich {
 		if phase < len(stages) {
-			fmt.Fprintf(t.out, "%02d/%02d  %-8s %s\n", phase+1, len(stages), stages[phase], descriptions[phase])
+			fmt.Fprintf(t.out, "%02d/%02d  %-8s %s\n", phase+1, len(stages), stages[phase], stageText(phase, t.hardware))
 		} else if preview {
 			fmt.Fprintln(t.out, "Rehearsal complete. Your system has not changed.")
 		} else {
@@ -395,7 +409,7 @@ func (t *term) panel(phase int, preview bool) {
 				return
 			}
 		}
-		t.draw(scene(phase, tick, preview), rows)
+		t.draw(trialScene(phase, tick, preview, t.hardware), rows)
 		if t.motion {
 			time.Sleep(70 * time.Millisecond)
 		}

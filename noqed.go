@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Match the Trinity reference for Noqed 0.5.0. The independent upstream
@@ -30,8 +31,8 @@ type reference struct {
 }
 
 var (
-	errNoqedMissing  = errors.New("Noqed unavailable. Attach the read-only trial kit with Noqed 0.5.0")
-	errNoqedUnsafe   = errors.New("Noqed path, ownership or permissions are unsafe. Check the guest")
+	errNoqedMissing  = errors.New("Noqed 0.5.0 is unavailable")
+	errNoqedUnsafe   = errors.New("Noqed path, ownership or permissions are unsafe")
 	errNoqedMismatch = errors.New("Noqed differs from the pinned 0.5.0 bundle. Check the source")
 	errNoqedScan     = errors.New("cannot confirm all five Noqed runtime settings")
 	errNoqedDrift    = errors.New("Noqed or the runtime settings changed. Review the plan again")
@@ -125,8 +126,13 @@ type runtimeValues [len(runtimeControls)]int
 func readRuntime(base string) (runtimeValues, error) {
 	var v runtimeValues
 	for i, rule := range runtimeControls {
-		raw := readSmall(filepath.Join(base, rule.path))
-		if len(raw) != 1 || raw[0] < '0' || int(raw[0]-'0') > rule.maximum {
+		f, err := os.OpenFile(filepath.Join(base, rule.path), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			return runtimeValues{}, errNoqedScan
+		}
+		raw, err := io.ReadAll(io.LimitReader(f, 3))
+		f.Close()
+		if err != nil || (len(raw) != 1 && (len(raw) != 2 || raw[1] != '\n')) || raw[0] < '0' || int(raw[0]-'0') > rule.maximum {
 			return runtimeValues{}, errNoqedScan
 		}
 		v[i] = int(raw[0] - '0')
@@ -161,14 +167,18 @@ func checkNoqedJSON(raw string, values runtimeValues) error {
 		Schema   int
 		Scope    string
 		Counts   map[string]int
-		Findings []struct{ Code, Group, Level string }
+		Findings []struct{ Code, Group, Level, Evidence string }
 	}
 	if len(raw) > 65536 || json.Unmarshal([]byte(raw), &report) != nil || report.Schema != 1 ||
 		report.Scope != "user" || len(report.Findings) != len(runtimeControls) {
 		return errNoqedScan
 	}
-	expected := map[string]string{}
+	type result struct{ level, evidence string }
+	expected := map[string]result{}
 	for i, r := range runtimeControls {
+		if values[i] < 0 || values[i] > r.maximum {
+			return errNoqedScan
+		}
 		_, leaf, _ := strings.Cut(r.path, "/")
 		level := "ok"
 		if values[i] < r.minimum {
@@ -177,12 +187,15 @@ func checkNoqedJSON(raw string, values runtimeValues) error {
 				level = "high"
 			}
 		}
-		expected["kernel."+leaf] = level
+		// Match the pinned guard's numeric evidence as well as its level.
+		// Levels alone cannot distinguish 1 from 2 on regular files and FIFOs.
+		evidence := fmt.Sprintf("%s = %d  /  minimum %d", strings.ReplaceAll(r.path, "/", "."), values[i], r.minimum)
+		expected["kernel."+leaf] = result{level, evidence}
 	}
 	totals := map[string]int{}
 	for _, f := range report.Findings {
 		want, ok := expected[f.Code]
-		if !ok || f.Group != "Kernel" || f.Level != want {
+		if !ok || f.Group != "Kernel" || f.Level != want.level || f.Evidence != want.evidence {
 			return errNoqedScan
 		}
 		delete(expected, f.Code)
@@ -199,6 +212,23 @@ type protection struct {
 	values runtimeValues
 }
 
+// The pinned standalone bundle starts its own interpreter. Allow a cold
+// start on a throttled guest, retaining the usual output limit.
+func reportedRuntime(src string) (runtimeValues, error) {
+	if (src != installedNoqed && src != mediaNoqed) || os.Getuid() == 0 || os.Getuid() != os.Geteuid() {
+		return runtimeValues{}, errNoqedScan
+	}
+	raw, err := probeWithin(time.Minute, systemEnv(), src, "harden", "--json")
+	if err != nil {
+		return runtimeValues{}, errNoqedScan
+	}
+	values, err := readRuntime("/proc/sys")
+	if err != nil || checkNoqedJSON(raw, values) != nil {
+		return runtimeValues{}, errNoqedScan
+	}
+	return values, nil
+}
+
 // On physical hardware plan checks the reference and reads the kernel only.
 // In a guest, also ask the verified upstream bundle for a read-only report.
 func assessNoqed(guest bool) (protection, error) {
@@ -210,12 +240,8 @@ func assessNoqed(guest bool) (protection, error) {
 		if os.Getuid() == 0 || os.Getuid() != os.Geteuid() || !trialGuest() {
 			return protection{}, errors.New("check Noqed as the ordinary user inside the trial guest")
 		}
-		raw, ok := query(src, "harden", "--json")
-		values, err := readRuntime("/proc/sys")
-		if !ok || err != nil || checkNoqedJSON(raw, values) != nil {
-			return protection{}, errNoqedScan
-		}
-		return protection{src, values}, nil
+		values, err := reportedRuntime(src)
+		return protection{src, values}, err
 	}
 	values, err := readRuntime("/proc/sys")
 	return protection{src, values}, err
@@ -256,19 +282,30 @@ type profileReader func() (protection, error)
 
 // Do not race the existing Noqed coordinator or interfere with its records.
 // A running service can restore the settings itself. Recheck after it does.
-func applyNoqed(path string, admin adminCommand) error {
-	status, ok := query("/usr/bin/systemctl", "show", "--property=ActiveState", "--value", "noqed.service")
+func coordinatorStatus() (string, bool) {
+	return query("/usr/bin/systemctl", "show", "--property=ActiveState", "--value", "noqed.service")
+}
+
+func checkRepairTarget() (protection, error) {
+	if !trialGuest() || !mateSession() {
+		return protection{}, errors.New("the guest or desktop session changed")
+	}
+	return assessNoqed(false)
+}
+
+func (p protection) applyNoqed(coordinator func() (string, bool), target profileReader, admin adminCommand) error {
+	if p.values.pending() == 0 || (p.source != installedNoqed && p.source != mediaNoqed) {
+		return errNoqedDrift
+	}
+	status, ok := coordinator()
 	if !ok || status != "inactive" {
 		return errors.New("check the Noqed coordinator before changing runtime settings")
 	}
-	if !trialGuest() || !mateSession() {
-		return errors.New("the guest or desktop session changed")
-	}
-	verified, err := noqedSource()
-	if err != nil || verified != path {
+	verified, err := target()
+	if err != nil || verified != p {
 		return errNoqedDrift
 	}
-	if admin(path, "harden", "--apply") != nil {
+	if admin(p.source, "harden", "--apply") != nil {
 		return errNoqedRepair
 	}
 	return nil

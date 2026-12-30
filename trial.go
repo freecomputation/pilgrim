@@ -23,8 +23,12 @@ func interactive(t *term) bool {
 }
 
 func confirm(r io.Reader) bool {
+	return confirmText(r, "TRINITY TRIAL")
+}
+
+func confirmText(r io.Reader, phrase string) bool {
 	answer, err := bufio.NewReader(io.LimitReader(r, 64)).ReadString('\n')
-	return err == nil && answer == "TRINITY TRIAL\n"
+	return err == nil && answer == phrase+"\n"
 }
 
 func needsAdmin(state installState, values runtimeValues) bool {
@@ -61,6 +65,9 @@ func trial(t *term, graphics string) error {
 		return err
 	}
 	if state == installed && before.active() && profile.values.pending() == 0 {
+		if err := profile.verify(guestProfile); err != nil {
+			return err
+		}
 		fmt.Fprintln(t.out, "Trinity is already installed and verified. No changes made.")
 		return nil
 	}
@@ -96,7 +103,7 @@ func trial(t *term, graphics string) error {
 
 	if needsAdmin(state, profile.values) {
 		fmt.Fprintln(t.out, "The guest's sudo program will handle authentication.")
-		if !trialGuest() || !mateSession() || guestSudo("-v") != nil {
+		if !trialGuest() || !mateSession() || systemSudo("-v") != nil {
 			return errors.New("guest authorization failed. No conversion started")
 		}
 	}
@@ -122,7 +129,7 @@ func trial(t *term, graphics string) error {
 		}
 		t.say(note, "Noqed", "Raising the listed runtime settings for this boot.")
 	}
-	if err := profile.prepare(guestProfile, func(src string) error { return applyNoqed(src, administer) }); err != nil {
+	if err := profile.prepare(guestProfile, func(string) error { return profile.applyNoqed(coordinatorStatus, checkRepairTarget, administer) }); err != nil {
 		return err
 	}
 	t.say(okLevel, "Noqed", "All five runtime settings verified before conversion.")
@@ -138,6 +145,9 @@ func trial(t *term, graphics string) error {
 	}
 	if state != installed {
 		if err := files.verifySystem(); err != nil {
+			return err
+		}
+		if err := profile.verify(guestProfile); err != nil {
 			return err
 		}
 	}
@@ -156,6 +166,11 @@ func trial(t *term, graphics string) error {
 		return err
 	}
 
+	finish(t, graphics)
+	return nil
+}
+
+func finish(t *term, graphics string) {
 	// The film depicts a completed transition. It never masks a live
 	// password prompt, package-manager output or an installation error.
 	if err := t.film(false, graphics); err != nil {
@@ -163,8 +178,7 @@ func trial(t *term, graphics string) error {
 	}
 	t.motion = false
 	t.panel(len(stages), false)
-	fmt.Fprintln(t.out, "Trial verified. Run pilgrim verify after signing in again.")
-	return nil
+	fmt.Fprintln(t.out, "Workstation verified. Run pilgrim verify after signing in again.")
 }
 
 // Revalidate the observed state after consent and any package assembly.

@@ -147,10 +147,10 @@ func (files payload) state() (installState, error) {
 	return state, nil
 }
 
-// Validate on the guest terminal once after consent. All actual work is
+// Validate on the local terminal once after consent. All actual work is
 // noninteractive so a password prompt cannot pause it after the last checks.
 // Never collect credentials or change the guest's authentication policy.
-func guestSudo(args ...string) error {
+func systemSudo(args ...string) error {
 	cmd := exec.Command("/usr/bin/sudo", args...)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
@@ -160,7 +160,7 @@ func guestSudo(args ...string) error {
 }
 
 func administer(exe string, args ...string) error {
-	return guestSudo(append([]string{"-n", "--", exe}, args...)...)
+	return systemSudo(append([]string{"-n", "--", exe}, args...)...)
 }
 
 type adminCommand func(string, ...string) error
@@ -177,17 +177,17 @@ func register(call adminCommand, state installState, deb string) error {
 	// the known vendor link, then let dpkg replace the original in place.
 	if state == fresh {
 		if err := call("/usr/bin/dpkg-divert", "--package", workstation, "--add", "--no-rename", "--divert", previousIdentity, identity); err != nil {
-			return errors.New("cannot register the identity diversion. Check the guest before resuming")
+			return errors.New("cannot register the identity diversion. Check the system before resuming")
 		}
 		state = reserved
 	}
 	if state == reserved {
 		if err := call("/usr/bin/ln", "--symbolic", "--no-target-directory", "--", vendorLink, previousIdentity); err != nil {
-			return errors.New("cannot save the Trisquel link. Check the guest before resuming")
+			return errors.New("cannot save the Trisquel link. Check the system before resuming")
 		}
 	}
 	if err := call("/usr/bin/dpkg", "--install", deb); err != nil {
-		return errors.New("package installation did not complete. Inspect dpkg --audit in the guest or restore its checkpoint")
+		return errors.New("package installation did not complete. Inspect dpkg --audit before recovery")
 	}
 	return nil
 }

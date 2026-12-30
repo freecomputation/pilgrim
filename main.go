@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial2"
+const version = "0.1~trial2+x200.1"
 
 func run(args []string) int {
 	action := "plan"
@@ -17,11 +17,12 @@ func run(args []string) int {
 	}
 	opts := flag.NewFlagSet("pilgrim", flag.ContinueOnError)
 	testGuest := opts.Bool("trial", false, "allow init only in a disposable QEMU guest")
+	hardware := opts.Bool("x200", false, "check the physical X200 or use its approved release")
 	plain := opts.Bool("plain", false, "plain text, no terminal control sequences")
 	still := opts.Bool("still", false, "color without motion")
 	graphics := opts.String("graphics", "auto", "film renderer (auto, cells or kitty)")
 	opts.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage  pilgrim [plan|preview|verify|welcome|version] [options]\n       pilgrim init --trial [options]")
+		fmt.Fprintln(os.Stderr, "Usage  pilgrim plan [--x200] [options]\n       pilgrim [preview|verify|welcome|version] [options]\n       pilgrim init (--trial | --x200) [options]\n       pilgrim candidate --x200")
 		opts.PrintDefaults()
 	}
 	if err := opts.Parse(args); err != nil {
@@ -30,13 +31,33 @@ func run(args []string) int {
 		}
 		return 2
 	}
-	if opts.NArg() != 0 || (action == "init") != *testGuest || (*graphics != "auto" && *graphics != "cells" && *graphics != "kitty") {
+	if opts.NArg() != 0 || !validTarget(action, *testGuest, *hardware) || (*graphics != "auto" && *graphics != "cells" && *graphics != "kitty") {
 		opts.Usage()
 		return 2
 	}
 	t := terminal(*plain, *still)
 	switch action {
+	case "candidate":
+		if os.Getuid() == 0 || os.Getuid() != os.Geteuid() {
+			t.say(hold, "Candidate", "Build as your ordinary user.")
+			return 1
+		}
+		files, err := runningFiles()
+		if err != nil {
+			t.say(hold, "Candidate", "Cannot read the running executable.")
+			return 1
+		}
+		dir, err := buildCandidate("build", files)
+		if err != nil {
+			t.say(hold, "Candidate", "Could not stage the unsigned candidate under build/.")
+			return 1
+		}
+		fmt.Println("Unsigned X200 candidate in", dir)
+		fmt.Println("For offline review only. No signing, installation or system changes.")
 	case "init":
+		if *hardware {
+			return x200(t, *graphics, true)
+		}
 		if err := trial(t, *graphics); err != nil {
 			t.say(hold, "Trial", err.Error())
 			return 1
@@ -60,8 +81,15 @@ func run(args []string) int {
 		t.motion = false
 		t.preview()
 	case "plan":
+		guest := trialGuest()
+		if *hardware || (!guest && readSmall("/sys/class/dmi/id/product_version") == x200Model) {
+			return x200(t, *graphics, false)
+		}
 		fmt.Println("PILGRIM  /  TRINITY GNU/Linux  /  IN-PLACE READINESS")
-		r, _ := readiness(trialGuest())
+		r, _ := readiness(guest)
+		if !guest {
+			r = append(r, finding{hold, "Init", "Only the physical X200 and disposable QEMU or KVM guests are supported."})
+		}
 		displayReport(t, r)
 		fmt.Println("Read-only assessment. No files or settings changed.")
 		if r.blocked() {
@@ -72,5 +100,17 @@ func run(args []string) int {
 		return 2
 	}
 	return 0
+}
+func validTarget(action string, guest, hardware bool) bool {
+	switch action {
+	case "init":
+		return guest != hardware
+	case "plan":
+		return !guest
+	case "candidate":
+		return hardware && !guest
+	default:
+		return !guest && !hardware
+	}
 }
 func main() { os.Exit(run(os.Args[1:])) }

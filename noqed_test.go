@@ -147,7 +147,7 @@ func TestNoqedRuntimeReadings(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	for _, rule := range runtimeControls {
-		for _, invalid := range []string{"", "-1", "01", "bad", fmt.Sprint(rule.maximum + 1)} {
+		for _, invalid := range []string{"", "-1", "01", "bad", "1 ", " 1", "1\n", fmt.Sprint(rule.maximum + 1)} {
 			fixture(t, root, map[string]string{rule.path: invalid})
 			if _, err := readRuntime(root); err != errNoqedScan {
 				t.Errorf("invalid %s accepted", rule.path)
@@ -180,6 +180,8 @@ func TestNoqedReport(t *testing.T) {
 		{"Kernel", "Other"}, {"protected_regular", "protected_fifos"}, {"protected_fifos", "not_a_setting"},
 		{`"level":"high"`, `"level":"review"`}, {`"level":"review"`, `"level":"unknown"`},
 		{`"findings"`, `"missing"`}, {`"counts"`, `"missing"`},
+		{"protected_regular = 2", "protected_regular = 1"}, {"minimum 2", "minimum 1"},
+		{"evidence", "private"}, {"protected_fifos = 1", "protected_fifos = 2"},
 	} {
 		bad = append(bad, strings.Replace(mixedReport, change[0], change[1], 1))
 	}
@@ -190,6 +192,53 @@ func TestNoqedReport(t *testing.T) {
 	}
 	if checkNoqedJSON(mixedReport, runtimeValues{2, 1, 1, 2, 1}) == nil {
 		t.Fatal("trusted JSON over the runtime controls")
+	}
+}
+
+func TestNoqedCoordinatorAndRepair(t *testing.T) {
+	p := protection{mediaNoqed, runtimeValues{2, 1, 1, 0, 2}}
+	for _, test := range []string{"inactive", "active", "activating", "failed", "unknown", "unreadable", "drift", "changed", "denied"} {
+		t.Run(test, func(t *testing.T) {
+			coordinator := func() (string, bool) {
+				switch test {
+				case "unreadable":
+					return "inactive", false
+				case "changed", "drift", "denied":
+					return "inactive", true
+				}
+				return test, true
+			}
+			target := func() (protection, error) {
+				now := p
+				if test == "changed" {
+					return protection{}, errNoqedScan
+				}
+				if test == "drift" {
+					now.values[0] = 1
+				}
+				return now, nil
+			}
+			attempted := 0
+			admin := func(path string, args ...string) error {
+				attempted++
+				if path != mediaNoqed || !slices.Equal(args, []string{"harden", "--apply"}) {
+					t.Fatal("unapproved command")
+				}
+				if test == "denied" {
+					return errors.New("private diagnostic")
+				}
+				return nil
+			}
+			err := p.applyNoqed(coordinator, target, admin)
+			if (err == nil) != (test == "inactive") || (attempted == 1) != (test == "inactive" || test == "denied") || (test == "denied" && err != errNoqedRepair) {
+				t.Fatal(test, attempted, err)
+			}
+		})
+	}
+	for _, state := range []installState{fresh, reserved, diverted, installed} {
+		if !needsAdmin(state, p.values) || needsAdmin(state, runtimeValues{2, 1, 1, 2, 2}) != (state != installed) {
+			t.Fatal("wrong sudo decision", state)
+		}
 	}
 }
 

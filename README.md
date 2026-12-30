@@ -2,7 +2,12 @@
 
 Pilgrim is the Go installer for the [Trinity GNU/Linux](https://github.com/freecomputation/trinity) workstation trial. It starts inside an installed Trisquel 12 Ecne amd64 MATE desktop. You can check readiness and watch the film without changing your system.
 
-**Use installation mode only on a disposable offline QEMU or KVM guest with a restorable snapshot.** The workstation package is a local, unsigned development build. This trial keeps the Trisquel kernel, repositories, application packages and update tools. It does not install King, Guix or a new boot chain, encrypt a disk, or claim FSF endorsement.
+**Source preview. The unsigned build is for disposable guests only.** The
+[physical X200 path](X200.md) requires a separately authenticated release and
+tested recovery on the laptop. A source checkout cannot authorize a physical
+installation. This trial keeps the Trisquel kernel, repositories, application
+packages and update tools. It does not install King, Guix or a new boot chain,
+encrypt a disk, or claim FSF endorsement.
 
 ## Build as your desktop user
 
@@ -14,7 +19,33 @@ GOMAXPROCS=1 make check build
 ./build/pilgrim preview
 ```
 
-The readiness report checks the release, installed boot, available space, battery, reported thermal limits, memory, package status and MATE dependencies. It reports incomplete evidence explicitly. A visible LUKS layer under root and home cannot prove the status of swap, boot files or backups. No report is uploaded. The plan exits with status 1 on a hold, and 0 otherwise. A passing plan does not qualify physical hardware for installation.
+The readiness report checks the release, installed boot, available space, battery, reported thermal limits, memory, package status and MATE dependencies. It reports incomplete evidence explicitly. A visible LUKS layer under root and home cannot prove the status of swap, boot files or backups. No report is uploaded. The plan exits with status 1 on a hold, and 0 otherwise. On the X200 the default plan includes release and recovery checks. Run `./build/pilgrim plan --x200 --plain` for that assessment explicitly. A hold on an unsigned development system is expected.
+
+## Automatic Noqed checks
+
+Pilgrim runs six stages in order. It inspects the system, verifies Noqed,
+checks or assembles the package, installs it, applies the desktop settings
+and verifies the result. It checks the [independent Noqed 0.5.0
+bundle](https://github.com/freecomputation/noqed/commit/7b7f5dde3c927615da89e7c332482abfe50fac18112c17916127be006ed8979e)
+against the pinned size of 319705 bytes and SHA-256
+`1ef3f44c95287537959861605bb93fd1591f8f01a7f617c48da418efb776ae6e`.
+Noqed requires the distribution's Python 3 interpreter. Pilgrim itself is Go.
+
+Use the installed, root-owned `/usr/local/lib/noqed/noqed`. A guest without
+an installation can use the separate bundle at `/opt/trial/noqed` on
+read-only executable media. A partial installation blocks fallback. Pilgrim
+never packages Noqed, copies its records, enrolls users or changes startup
+policy, firewall rules or services.
+
+The five settings cover address randomization, hard links, symlinks, regular
+files and FIFOs. Pilgrim compares Noqed's user-scope `harden --json` report
+with live readings during conversion. The physical plan only reads the pin
+and kernel settings. On physical hardware, resolve any shortfall with the
+existing coordinator before conversion. In a disposable guest, a single
+explicit confirmation can also authorize Noqed to raise only the displayed
+shortfalls for this boot, provided its coordinator is inactive. A changed
+plan, weaker setting, failed repair or inconsistent report stops the trial.
+After restart `pilgrim verify` checks the live values without the kit.
 
 ## Watch the rehearsal
 
@@ -27,11 +58,24 @@ The default renderer draws to the size of the terminal in Unicode cells. It uses
 Follow the [acceptance and recovery checks](TRIAL.md) for repeatable testing.
 
 1. Make a **disposable** Ecne amd64 MATE guest with an ordinary desktop administrator. Boot from its installed disk. Keep the network disconnected, with no host disks, credential forwarding or personal folders attached. Prove that you can restore a clean snapshot. The VM check cannot determine whether a guest is safe to discard.
-2. Build inside the guest or provide the reviewed executable on read-only test media. Run as the ordinary MATE user in MATE Terminal. Never run the checkout or Pilgrim as root. If `plan` reports a hold, address it before proceeding. The trial expects the standard Ecne desktop, including Greybird, the Trisquel icons, dconf and sudo.
+2. Provide the reviewed executable and the separate verified Noqed bundle on read-only test media, or use the installed reference above. Run as the ordinary MATE user in MATE Terminal. Never run the checkout or Pilgrim as root. If `plan` reports a hold, address it before proceeding. The trial expects the standard Ecne desktop, including Greybird, the Trisquel icons, dconf and sudo.
 3. Run `./build/pilgrim init --trial`. Read the proposed changes. An empty line cancels. Only the exact interactive confirmation proceeds. Authenticate at the guest's own sudo prompt. No confirmation or password is accepted as a command-line argument.
 4. After verification, save your work and restart the guest when ready. Run `pilgrim verify` in MATE again. You can also open **Trinity Workbench** from the applications menu. Repeating the same installation verifies the matching installation without reinstalling it. Keep the original reviewed executable for a second independent byte comparison with `./build/pilgrim verify`.
 
-The only privileged commands are the distribution's `dpkg-divert --no-rename`, `ln --symbolic --no-target-directory` and `dpkg --install` invoked by sudo. Pilgrim checks the original base-files symlink before saving it at `/etc/os-release.trisquel`. It leaves that original link in place for dpkg to replace. The [os-release lookup order](https://www.freedesktop.org/software/systemd/man/latest/os-release.html) keeps `/usr/lib/os-release` available as the vendor fallback. Pilgrim maintains the original Trisquel ID and gives the trial a Trinity display name, `VARIANT_ID=trinity` and the original Ecne compatibility fields. It assembles `trinity-workstation` from the running program and explicitly embedded assets using `dpkg-deb` without maintainer scripts. Existing destination files, unexpected diversions and unknown package versions block the operation.
+When needed, Pilgrim asks sudo to validate once after consent and uses
+noninteractive sudo for the actual operations. Guest-only repair uses the
+verified Noqed `harden --apply`. Package work uses the distribution's
+`dpkg-divert --no-rename`, `ln --symbolic --no-target-directory` and
+`dpkg --install`. Pilgrim checks the original base-files symlink before
+saving it at `/etc/os-release.trisquel`. It leaves that original link in
+place for dpkg to replace. The [os-release lookup order](https://www.freedesktop.org/software/systemd/man/latest/os-release.html)
+keeps `/usr/lib/os-release` available as the vendor fallback. Pilgrim
+maintains the original Trisquel ID and gives the trial a Trinity display
+name, `VARIANT_ID=trinity` and the original Ecne compatibility fields.
+It assembles `trinity-workstation` from the running program and explicitly
+embedded assets using `dpkg-deb` without maintainer scripts. Existing
+destination files, unexpected diversions and unknown package versions
+block the operation.
 
 The appearance change sets three keys in the current desktop account. These are the GTK and icon themes under `org.mate.interface` and the window theme under `org.mate.Marco.general`. Pilgrim compares the wallpaper filename, placement and opacity before and after activation. It never needs to read a Codex configuration, copy sign-in credentials, enroll a security baseline, restart a service or reboot. The package manifest helps diagnose accidental changes. It cannot authenticate a compromised machine or substitute for a signed release.
 

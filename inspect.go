@@ -77,17 +77,32 @@ func query(path string, args ...string) (string, bool) {
 }
 
 func probe(env []string, path string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	out, err := probeOutput(env, path, args...)
+	if err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// systemd-detect-virt reports "none" with status 1. Retain that answer
+// only for callers checking the exact exit status and the output together.
+func probeOutput(env []string, path string, args ...string) (string, error) {
+	return probeWithin(15*time.Second, env, path, args...)
+}
+
+func probeWithin(timeout time.Duration, env []string, path string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Env = env
 	cmd.WaitDelay = time.Second
 	out := &limited{max: 65536}
 	cmd.Stdout = out
-	if err := cmd.Run(); err != nil {
-		return "", err
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
 	}
-	return strings.TrimSpace(out.buf.String()), nil
+	return strings.TrimSpace(out.buf.String()), err
 }
 
 func releaseMatches(text string) bool {
@@ -347,8 +362,8 @@ func inspect() report {
 	r := report{platform(release, arch, runtime.GOARCH, readSmall("/proc/cmdline"))}
 	if trialGuest() {
 		r = append(r, finding{okLevel, "Target", "QEMU virtual machine. Confirm it is disposable."})
-	} else if readSmall("/sys/class/dmi/id/product_version") == "ThinkPad X200" {
-		r = append(r, finding{note, "Target", "ThinkPad X200 reference hardware. Guest trial only."})
+	} else if readSmall("/sys/class/dmi/id/product_version") == x200Model {
+		r = append(r, finding{note, "Target", "ThinkPad X200. Physical conversion requires an approved release."})
 	} else {
 		r = append(r, finding{warn, "Target", "Unqualified hardware. Keep boot and drivers unchanged."})
 	}
