@@ -1,56 +1,31 @@
-"""GTK 3 desktop surface. Only VTE talks to the interactive shell."""
+"""A MATE desktop window. Only VTE connects the keyboard to Bash."""
 
-import json
+import os
 from pathlib import Path
-import subprocess
-import threading
+import re
+import time
 
 import gi
 
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
+gi.require_version('GdkPixbuf', '2.0')
 gi.require_version('Vte', '2.91')
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Vte
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, Vte
 
-from shell_workspace import CASES, MAX_BYTES, SLOTS, Sessions, Trace, request
+from shell_workspace import INTERVAL, SAMPLES, SLOTS, THEMES, Readings, Sessions, tick_marks
 
 STYLE = Path(__file__).with_name('surface.css')
 APP_ID = 'org.freecomputation.Trinity.DesktopTerminal'
+PCRE2_MULTILINE = 0x00000400
+PAPER = {'black': '#000000', 'white': '#ffffff', 'blue': '#002060'}
+INK = {'black': '#ffffff', 'white': '#000000', 'blue': '#ffffff'}
 
 
 def check_style():
     style = Gtk.CssProvider()
     style.load_from_data(STYLE.read_bytes())
     return style
-
-
-def styled(widget, name):
-    widget.get_style_context().add_class(name)
-    return widget
-
-
-def button(title, action, name=None):
-    item = Gtk.Button.new_with_label(title)
-    item.connect('clicked', lambda _button: action())
-    if name:
-        styled(item, name)
-    return item
-
-
-def label(value, name=None, centered=False):
-    item = Gtk.Label(label=value)
-    item.set_xalign(0.5 if centered else 0)
-    if name:
-        styled(item, name)
-    return item
-
-
-def column(gap=12):
-    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=gap)
-
-
-def row(gap=8):
-    return Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=gap)
 
 
 def color(value):
@@ -60,215 +35,211 @@ def color(value):
     return result
 
 
-def read_trace(case, fault):
-    # A separate fixed executable produces synthetic state. No shell string,
-    # clipboard data, terminal scrollback or user-supplied executable is used.
-    result = subprocess.run(request(case, fault), stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C.UTF-8'},
-                            timeout=8, cwd='/', check=True)
-    if len(result.stdout) > MAX_BYTES:
-        raise ValueError('oversized report')
-    return Trace(json.loads(result.stdout), case)
+def label(text='', style=None, flexible=False):
+    item = Gtk.Label(label=text)
+    item.set_xalign(0)
+    if style:
+        item.get_style_context().add_class(style)
+    if flexible:
+        item.set_ellipsize(Pango.EllipsizeMode.END)
+        item.set_width_chars(1)
+    return item
 
 
-class Rehearsal:
-    def __init__(self):
-        self.box = styled(column(12), 'paper')
-        self.box.set_size_request(296, -1)
-        self.box.add(label('SYSTEM-CONSOLE    /    SIMULATION', 'kicker'))
-        self.case = Gtk.ComboBoxText()
-        for name in CASES:
-            self.case.append_text(name)
-        self.case.set_active(0)
-        self.box.add(self.case)
-        self.position = label('', 'kicker')
-        self.box.add(self.position)
-        self.progress = Gtk.ProgressBar()
-        self.box.add(self.progress)
-        self.detail = label('')
-        self.detail.set_max_width_chars(31)
-        self.detail.set_line_wrap(True)
-        self.detail.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        self.detail.set_yalign(0)
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.add(self.detail)
-        self.box.pack_start(scroller, True, True, 0)
-        nav = row()
-        self.prev = button('Back', lambda: self.step(-1))
-        self.next = button('Step', lambda: self.step(1))
-        self.block = button('Block', lambda: self.step(0))
-        for widget in (self.prev, self.next, self.block):
-            nav.pack_start(widget, True, True, 0)
-        self.box.add(nav)
-        self.cut = button('Disconnect security-guardian', self.toggle)
-        self.box.add(self.cut)
-        self.refresh = button('Restart rehearsal', self.load)
-        self.box.add(self.refresh)
-        self.case.connect('changed', lambda _widget: self.load())
-        self.trace = self.base = None
-        self.cut_at = None
-        self.busy = False
-        self.closed = False
-        self.controls(False)
+def column(gap=0):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=gap)
 
-    def controls(self, ready):
-        self.prev.set_sensitive(ready and self.trace.index > 0)
-        forward = ready and self.trace.index + 1 < len(self.trace.steps)
-        self.next.set_sensitive(forward)
-        self.block.set_sensitive(forward)
-        self.cut.set_sensitive(ready)
-        self.case.set_sensitive(not self.busy)
-        self.refresh.set_sensitive(not self.busy)
 
-    def step(self, direction):
-        if direction:
-            self.trace.move(self.trace.index + direction)
-        else:
-            self.trace.next_block()
-        self.render()
+def row(gap=16):
+    return Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=gap)
 
-    def toggle(self):
-        if self.cut_at is not None:
-            self.base.move(self.trace.index)
-            self.trace = self.base
-            self.cut_at = None
-            self.render()
-        else:
-            self.load(self.trace.index)
 
-    def load(self, fault=None):
-        if self.busy or self.closed:
+def read(path, length):
+    try:
+        with open(path, 'r', encoding='ascii', errors='replace') as stream:
+            return stream.read(length)
+    except OSError:
+        return ''
+
+
+def mark():
+    # freecomputation.org/mark.svg, constructed on its original 48-unit grid.
+    return ('<g transform="translate(96 96) scale(4)" fill="none" stroke-width=".25">'
+            '<circle r="21"/><ellipse rx="9" ry="21" transform="rotate(40)"/>'
+            '<ellipse rx="9" ry="21" transform="rotate(-40)"/>'
+            '<path d="M-24 0h6M18 0h6M0 -24v6M0 18v6"/>'
+            '<circle r="1.5"/></g>')
+
+
+def rule(width, cell, active):
+    ticks = ''.join('M%d 0v%d' % (x, size) for x, size in tick_marks(width, cell))
+    blade = '<path d="M0 0h24"/>' if active else ''
+    return ('<g transform="translate(.5 .5)"><path opacity=".30" d="M0 0H%d%s"/>%s</g>'
+            % (width, ticks, blade))
+
+
+def plot(width, values):
+    # One sample every two seconds. Do not draw across missing evidence.
+    segments = []
+    action = 'M'
+    step = (width - 1) / (SAMPLES - 1)
+    for age, value in enumerate(reversed(values)):
+        if value is None:
+            action = 'M'
+            continue
+        x = width - 1 - round(age * step)
+        y = 1 + round((100 - value) * 0.54)
+        segments.append('%s%d %dh0.01' % (action, x, y))
+        action = 'L'
+    scale = ''.join('M%d 55v%d' % (round((width - 1) * n / 12), 6 if n % 3 == 0 else 3)
+                    for n in range(13))
+    line = '<path stroke-linecap="round" d="%s"/>' % ''.join(segments) if segments else ''
+    return ('<g transform="translate(.5 .5)"><path opacity=".30" d="M0 55H%d%s"/>%s</g>'
+            % (width, scale, line))
+
+
+def vector(width, height, ink, shapes):
+    # Only bounded geometry and internal colors enter the SVG. No shell text.
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
+           'stroke="%s" fill="none">%s</svg>' % (width, height, ink, shapes))
+    loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
+    loader.write(svg.encode('ascii'))
+    loader.close()
+    return loader.get_pixbuf()
+
+
+class Strip:
+    """An overlay lets the monitor shrink without an old pixbuf imposing its width."""
+
+    def __init__(self, height, render):
+        self.box = Gtk.Overlay()
+        base = Gtk.Box()
+        self.height = height
+        base.set_size_request(1, height)
+        self.box.add(base)
+        self.image = Gtk.Image()
+        self.image.set_halign(Gtk.Align.START)
+        self.box.add_overlay(self.image)
+        self.box.set_overlay_pass_through(self.image, True)
+        self.render = render
+        self.width = 0
+        self.box.connect('size-allocate', self.allocate)
+
+    def allocate(self, _box, area):
+        width = min(area.width, 8192)
+        if width != self.width:
+            self.width = width
+            self.draw()
+
+    def draw(self):
+        if self.width < 2 or self.render is None:
             return
-        case = self.case.get_active_text()
-        self.busy = True
-        self.controls(False)
-        self.position.set_text('READING SIMULATION')
-        self.progress.set_fraction(0)
-        self.detail.set_text('')
+        try:
+            ink, shapes = self.render(self.width)
+            self.image.set_from_pixbuf(vector(self.width, self.height, ink, shapes))
+        except GLib.Error:
+            # A missing optional SVG loader must not prevent use of Bash.
+            self.image.clear()
+            self.render = None
 
-        def worker():
-            try:
-                report = read_trace(case, fault)
-            except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
-                report = None
-            GLib.idle_add(self.complete, report, fault)
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def complete(self, report, fault):
-        if self.closed:
-            return False
-        self.busy = False
-        self.trace = report
-        if not report:
-            self.position.set_text('TRACE UNAVAILABLE')
-            self.detail.set_text('Install the matching Trinity system-console to use this view. '
-                                 'Bash works independently.')
-            self.controls(False)
-            return False
-        if fault is None:
-            self.base = report
-        self.cut_at = fault
-        report.move(fault or 0)
-        self.render()
-        return False
-
-    def render(self):
-        trace = self.trace
-        i = trace.index
-        block, text, choice, reasons, explanation = trace.steps[i]
-        self.progress.set_fraction((i + 1) / len(trace.steps))
-        self.position.set_text('STEP %02d / %02d' % (i + 1, len(trace.steps)))
-        parts = [block, text, 'Optional work    ' + choice]
-        if reasons:
-            parts.append(', '.join(reasons))
-        if explanation != '-':
-            parts.append(explanation)
-        parts.append('Original outcome    ' + self.base.outcome)
-        if self.cut_at is not None:
-            parts.extend(['Wire cut at step %d' % (self.cut_at + 1),
-                          'Edited outcome    ' + trace.outcome])
-        self.detail.set_text('\n\n'.join(parts))
-        self.cut.set_label('Restore wire' if self.cut_at is not None
-                           else 'Disconnect security-guardian')
-        self.controls(True)
 
 class Surface:
-    def __init__(self, app):
+    def __init__(self, app, theme='black'):
         self.state = Sessions()
+        self.theme = theme
+        self.zoom = 11
+        self.closed = False
         self.terminals = [None] * SLOTS
-        self.errors = [''] * SLOTS
+        self.panes = [None] * SLOTS
+        self.rules = [None] * SLOTS
+        self.readings = Readings()
+        self.last_sample = None
+        self.obscured = False
+        self.battery = None
+        self.narrow = False
+        self.pending = None
+        self.note = ''
+        self.monitor = self.changed = None
         self.window = Gtk.ApplicationWindow(application=app)
         self.window.set_name('terminal-surface')
         self.window.set_title('desktop-terminal')
+        self.window.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
         self.window.set_decorated(False)
+        self.window.set_deletable(False)
         self.window.set_focus_on_map(False)
+        self.window.set_accept_focus(True)
         self.window.set_keep_below(True)
         self.window.set_skip_taskbar_hint(True)
         self.window.set_skip_pager_hint(True)
-        self.window.connect('notify::is-active', self.focus)
+        self.window.stick()
+        self.window.add_events(Gdk.EventMask.VISIBILITY_NOTIFY_MASK)
+        self.window.connect('visibility-notify-event', self.visibility)
+        self.window.connect('delete-event', lambda *_: True)
         self.window.connect('key-press-event', self.shortcut)
-        self.window.connect('delete-event', lambda *_: self.close())
         self.window.connect('destroy', self.shutdown)
         self.screen = self.window.get_screen()
         Gtk.StyleContext.add_provider_for_screen(
             self.screen, check_style(), Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.monitors = self.screen.connect('monitors-changed', self.fit)
-        self.monitor = None
-        self.changed = None
-        self.fit()
-        frame = column(0)
-        self.window.add(frame)
-        bar = styled(row(), 'rail')
-        bar.pack_start(label('TRINITY   /   desktop-terminal', 'kicker'), True, True, 0)
-        self.buttons = []
+
+        self.frame = column(12)
+        self.window.add(self.frame)
+        top = row(20)
+        top.pack_start(label('freecomputation', 'strong'), False, False, 0)
+        system = os.uname()
+        self.identity = label('trinity    %s    %s' % (system.machine, system.release),
+                              'dim', flexible=True)
+        top.pack_start(self.identity, True, True, 0)
+        self.meters = label()
+        top.pack_end(self.meters, False, False, 0)
+        self.frame.pack_start(top, False, False, 0)
+        self.desk = Gtk.Stack()
+        self.desk.set_transition_type(Gtk.StackTransitionType.NONE)
+        self.desk.set_homogeneous(False)
+        self.frame.pack_start(self.desk, True, True, 0)
+        self.idle = Gtk.EventBox()
+        self.idle.set_visible_window(False)
+        self.idle.set_above_child(True)
+        self.idle.connect('button-press-event', self.press)
+        self.idle.set_can_focus(True)
+        paper = column()
+        self.idle.add(paper)
+        self.scale = Strip(9, lambda w: (INK[self.theme], rule(w, 0, False)))
+        paper.pack_start(self.scale.box, False, False, 0)
+        self.seal = Gtk.Image()
+        self.seal.set_opacity(0.36)
+        paper.pack_start(self.seal, True, True, 0)
+        self.chart = Strip(64, lambda w: (INK[self.theme], plot(w, self.readings.history)))
+        paper.pack_end(self.chart.box, False, False, 0)
+        self.desk.add_named(self.idle, 'paper')
+        self.work = row(24)
+        self.work.set_homogeneous(True)
+        self.desk.add_named(self.work, 'work')
+
+        foot = row(18)
+        self.slots = []
         for i in range(SLOTS):
-            item = button('%02d' % (i + 1), lambda i=i: self.choose(i))
-            item.set_tooltip_text('Shell %d   Ctrl+Shift+%d' % (i + 1, i + 1))
-            bar.add(item)
-            self.buttons.append(item)
-        self.live = label('', 'state')
-        bar.pack_start(self.live, True, True, 4)
-        self.lab = button('Rehearse', self.rehearse)
-        bar.add(self.lab)
-        self.lock = button('Cover', self.park)
-        bar.add(self.lock)
-        bar.add(button('Hide', self.hide))
-        bar.add(button('Close', self.close))
-        frame.pack_start(bar, False, False, 0)
-        desk = row(0)
-        frame.pack_start(desk, True, True, 0)
-        self.stack = Gtk.Stack()
-        self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
-        desk.pack_start(self.stack, True, True, 0)
-        self.case = Rehearsal()
-        self.case.box.set_no_show_all(True)
-        desk.pack_end(self.case.box, False, False, 0)
-        cover = styled(column(14), 'cover')
-        contents = column(13)
-        contents.set_valign(Gtk.Align.CENTER)
-        contents.set_halign(Gtk.Align.CENTER)
-        contents.add(label('TRINITY GNU/LINUX    /    BASH', 'kicker', True))
-        self.title = label('', 'title', True)
-        contents.add(self.title)
-        self.info = label('', centered=True)
-        self.info.set_line_wrap(True)
-        self.info.set_max_width_chars(45)
-        contents.add(self.info)
-        self.start = button('Start Bash', self.enter, 'primary')
-        self.start.set_halign(Gtk.Align.CENTER)
-        contents.add(self.start)
-        cover.pack_start(contents, True, True, 0)
-        self.stack.add_named(cover, 'cover')
-        foot = styled(row(), 'foot')
-        foot.pack_start(label('Ctrl+Shift+Space   Cover / resume      Ctrl+Shift+1–3   Shells',
-                              'kicker'), True, True, 0)
-        self.monitoring = Gtk.CheckButton.new_with_label('Show output when inactive')
-        self.monitoring.connect('toggled', lambda _button: self.sync())
-        foot.pack_end(self.monitoring, False, False, 0)
-        frame.pack_end(foot, False, False, 0)
+            item = label()
+            self.slots.append(item)
+            foot.pack_start(item, False, False, 0)
+        self.status = label('', 'dim', flexible=True)
+        foot.pack_start(self.status, True, True, 0)
+        self.hint = label('', 'dim')
+        foot.pack_end(self.hint, False, False, 0)
+        self.find = Gtk.Entry()
+        self.find.set_no_show_all(True)
+        self.find.set_has_frame(False)
+        self.find.set_max_length(128)
+        self.find.set_width_chars(8)
+        self.find.set_placeholder_text('find in scrollback')
+        self.find.connect('changed', self.query_changed)
+        foot.pack_start(self.find, True, True, 0)
+        self.frame.pack_end(foot, False, False, 0)
+        self.window.connect('notify::is-active', self.focus)
+        self.fit()
+        self.paint(theme)
+        self.sample()
+        self.clock = GLib.timeout_add_seconds(INTERVAL, self.sample)
         self.window.show_all()
         self.sync()
 
@@ -283,196 +254,383 @@ class Surface:
             self.monitor = target
             self.changed = target.connect('notify::workarea', self.fit)
         work = target.get_workarea()
+        self.narrow = work.width < 850
+        margin = 12 if self.narrow else 24
+        self.frame.set_margin_start(margin)
+        self.frame.set_margin_end(margin)
+        self.frame.set_margin_top(margin // 2)
+        self.frame.set_margin_bottom(margin // 2)
+        self.frame.set_spacing(8 if self.narrow else 12)
+        self.work_width = work.width - margin * 2
+        self.orient()
+        self.compact = work.height < 440
         self.window.move(work.x, work.y)
         self.window.resize(work.width, work.height)
+        self.meters.set_text(self.readings.summary(self.narrow))
+        self.status_line()
+
+    def orient(self, *_):
+        # Keep 80-column programs intact on the X200 and at larger font sizes.
+        terminal = self.terminals[self.state.current]
+        cell = terminal.get_char_width() if terminal is not None else 0
+        vertical = self.work_width < 160 * max(1, cell) + 24
+        self.work.set_orientation(Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL)
+        self.work.set_spacing(12 if vertical else 24)
+
+    def sample(self):
+        if self.closed:
+            return False
+        if self.obscured:
+            return True
+        now = time.monotonic()
+        if self.last_sample is not None:
+            elapsed = now - self.last_sample
+            if elapsed < INTERVAL * 0.75:
+                return True
+            if elapsed > INTERVAL * 1.5:
+                self.readings = Readings()
+        if self.last_sample is None or now >= self.next_battery:
+            self.battery = (read('/sys/class/power_supply/BAT0/capacity', 8)
+                            or read('/sys/class/power_supply/BAT1/capacity', 8))
+            self.next_battery = now + 30
+        self.last_sample = now
+        stat = read('/proc/stat', 512).split('\n', 1)[0]
+        self.readings.sample(stat, read('/proc/meminfo', 4096), self.battery)
+        self.meters.set_text(self.readings.summary(self.narrow))
+        if not self.state.exposed:
+            self.chart.draw()
+        return True
+
+    def visibility(self, _window, event):
+        was_obscured = self.obscured
+        self.obscured = event.state == Gdk.VisibilityState.FULLY_OBSCURED
+        if was_obscured and not self.obscured:
+            self.sample()
+        return False
+
+    def paint(self, theme):
+        context = self.window.get_style_context()
+        context.remove_class(self.theme)
+        self.theme = theme
+        context.add_class(theme)
+        try:
+            self.seal.set_from_pixbuf(vector(192, 192, INK[theme], mark()))
+        except GLib.Error:
+            self.seal.clear()
+        self.scale.draw()
+        self.chart.draw()
+        for i, terminal in enumerate(self.terminals):
+            if terminal is not None:
+                self.set_colors(terminal)
+                self.rules[i].draw()
+
+    def set_colors(self, terminal):
+        # Preserve the distinction between ANSI colors on either polarity.
+        if self.theme == 'white':
+            palette = ('#151515 #a31b27 #086330 #774d00 #003aaa #732481 #00616b #bbbbbb '
+                       '#555555 #c02026 #00733c #855a00 #134dbc #862992 #006b79 #ffffff')
+        else:
+            palette = ('#101010 #ff7777 #82d997 #f2cc75 #85b6ff #d9a1ef #70d8e3 #d4d4d4 '
+                       '#909090 #ff9e9e #a3f5ad #fce399 #a0cbff #edb4ff #9cf4ff #ffffff')
+        ink, paper = color(INK[self.theme]), color(PAPER[self.theme])
+        terminal.set_colors(ink, paper, [color(value) for value in palette.split()])
+        terminal.set_color_cursor(ink)
+        terminal.set_color_cursor_foreground(paper)
+        terminal.set_color_highlight(ink)
+        terminal.set_color_highlight_foreground(paper)
 
     def focus(self, *_):
-        self.state.focus(self.window.is_active())
-        if hasattr(self, 'stack') and hasattr(self, 'monitoring'):
+        active = self.window.is_active()
+        self.state.focus(active)
+        pending, self.pending = self.pending, None
+        if active and pending and time.monotonic() <= pending[1]:
+            self.enter(pending[0])
+        else:
             self.sync()
 
-    def sync(self):
-        i = self.state.current
-        phase = self.state.slots[i]
-        typing = self.state.accepts(i)
-        for n, item in enumerate(self.buttons):
-            context = item.get_style_context()
-            if n == i:
-                context.add_class('selected')
-            else:
-                context.remove_class('selected')
-            if self.terminals[n]:
-                self.terminals[n].set_input_enabled(self.state.accepts(n))
-        self.live.set_text('INPUT ON' if typing else 'INPUT OFF')
-        if typing:
-            self.live.get_style_context().add_class('active')
+    def press(self, widget, event, index=None):
+        i = self.state.current if index is None else index
+        if event.button != 1:
+            return not self.state.accepts(i)
+        if self.state.accepts(i):
+            return False  # Leave normal VTE selection and mouse reporting alone.
+        if self.window.is_active():
+            self.enter(i)
         else:
-            self.live.get_style_context().remove_class('active')
-        self.title.set_text('Shell %02d' % (i + 1))
-        self.info.set_text(self.errors[i] or {
-            'running': 'Bash is running. The prompt and its output are covered.',
-            'starting': 'Starting Bash…',
-            'closed': 'This workspace opens a local shell in your home folder.',
-        }[phase])
-        self.start.set_label('Start Bash' if phase == 'closed' else 'Resume Bash')
-        self.start.set_sensitive(phase != 'starting')
-        visible = typing or (self.monitoring.get_active() and phase == 'running'
-                             and not self.state.active and self.state.visible)
-        self.stack.set_visible_child_name(str(i) if visible else 'cover')
-        self.lock.set_label('Cover' if typing else 'Enter')
-        self.lock.set_sensitive(phase != 'starting')
-        if typing:
-            self.terminals[i].grab_focus()
+            # Marco can deliver the click before the focus notification.
+            self.pending = (i, time.monotonic() + 0.5)
+            self.window.get_window().focus(event.time)
+        return True
 
-    def park(self):
-        if self.state.accepts(self.state.current):
-            self.state.park()
-            self.sync()
-        else:
-            self.enter()
-
-    def choose(self, index):
-        self.state.choose(index)
-        self.sync()
-
-    def enter(self):
-        self.state.focus(self.window.is_active())
-        if self.state.enter():
+    def enter(self, index=None):
+        self.note = ''
+        if self.state.enter(index):
             self.open_shell(self.state.current)
         self.sync()
+
+    def status_line(self, *_):
+        state = self.state
+        i = state.current
+        self.seal.set_visible(not self.compact)
+        self.identity.set_visible(not self.narrow)
+        for n, item in enumerate(self.slots):
+            marker = '>' if n == i else '+' if state.slots[n] != 'closed' else ' '
+            item.set_text('%s%02d' % (marker, n + 1))
+            item.set_opacity(1 if n == i else 0.68)
+        if self.note:
+            status = self.note
+        elif state.finding:
+            status = 'find'
+        elif not state.exposed:
+            action = 'resume' if state.slots[i] != 'closed' else 'start'
+            status = 'click to %s bash' % action
+        elif state.slots[i] == 'starting':
+            status = 'starting bash'
+        elif state.accepts(i):
+            terminal = self.terminals[i]
+            status = 'bash    %d × %d' % (terminal.get_column_count(), terminal.get_row_count())
+        else:
+            status = 'read only    click to type'
+        if state.monitor and not state.finding:
+            status += '    monitor on'
+        self.status.set_text(status)
+        if state.finding:
+            hint = 'enter / shift+enter    esc'
+        elif self.narrow:
+            hint = 'ctrl+shift+?'
+        elif state.exposed:
+            hint = 'ctrl+shift    s split    f find    ? keys'
+        else:
+            hint = 'cpu / 2 s     ctrl+shift    t palette    ? keys'
+        self.hint.set_text(hint)
+        self.hint.set_visible(not self.note and not (self.narrow and state.finding))
+
+    def sync(self):
+        state = self.state
+        i = state.current
+        if not state.finding:
+            if self.find.get_text():
+                self.find.set_text('')
+                for terminal in self.terminals:
+                    if terminal is not None:
+                        terminal.search_set_regex(None, 0)
+        self.find.set_visible(state.finding)
+        for n, terminal in enumerate(self.terminals):
+            if terminal is None:
+                continue
+            terminal.set_input_enabled(state.accepts(n))
+            self.panes[n].set_visible(n in state.panes)
+            if n in state.panes:
+                self.work.reorder_child(self.panes[n], state.panes.index(n))
+                self.rules[n].draw()
+        self.orient()
+        self.desk.set_visible_child_name('work' if state.exposed else 'paper')
+        if not state.exposed:
+            self.chart.draw()
+        self.status_line()
+        if state.finding:
+            self.find.grab_focus()
+        elif state.accepts(i):
+            self.terminals[i].grab_focus()
+        elif not state.exposed:
+            self.idle.grab_focus()
 
     def open_shell(self, index):
         terminal = Vte.Terminal()
         self.terminals[index] = terminal
-        self.errors[index] = ''
         terminal.set_input_enabled(False)
         terminal.set_scrollback_lines(3000)
         terminal.set_scroll_on_output(False)
         terminal.set_scroll_on_keystroke(True)
-        terminal.set_font(Pango.FontDescription.from_string('Monospace 11'))
-        terminal.set_color_background(color('#081928'))
-        terminal.set_color_foreground(color('#e6f1f2'))
-        terminal.set_color_cursor(color('#f7cc84'))
-        terminal.set_color_highlight(color('#31627a'))
-        terminal.set_margin_start(16)
-        terminal.set_margin_end(12)
-        terminal.set_margin_top(14)
-        terminal.set_margin_bottom(12)
+        terminal.set_font(Pango.FontDescription.from_string('DejaVu Sans Mono %d' % self.zoom))
+        terminal.set_cursor_blink_mode(Vte.CursorBlinkMode.OFF)
+        self.set_colors(terminal)
+        pane = self.panes[index] = column(5)
+
+        def ruler(width):
+            return (INK[self.theme], rule(width, terminal.get_char_width(),
+                                          self.state.accepts(index)))
+
+        scale = self.rules[index] = Strip(9, ruler)
+        pane.pack_start(scale.box, False, False, 0)
+        pane.pack_start(terminal, True, True, 0)
+        self.work.pack_start(pane, True, True, 0)
+        terminal.connect('button-press-event', self.press, index)
         terminal.connect('child-exited', lambda widget, status: self.ended(index, widget))
-        self.stack.add_named(terminal, str(index))
-        terminal.show()
+        terminal.connect('char-size-changed', lambda *_: scale.draw())
+        terminal.connect('char-size-changed', self.orient)
+        terminal.connect('size-allocate', self.status_line)
+        pane.show_all()
 
         def started(widget, pid, error, *_):
-            if self.case.closed or self.terminals[index] is not terminal:
+            if self.closed or self.terminals[index] is not terminal:
                 return
             if error is not None or pid < 0:
-                self.ended(index, terminal, 'Could not start Bash. Check the local session.')
+                self.ended(index, terminal, 'bash failed to start    click to retry')
                 return
-            self.state.started(index, True)
+            self.state.started(index)
             self.sync()
 
         try:
-            # Older introspection bindings expose an extra child_setup_data
-            # position when child_setup is None. Argument errors precede spawn.
             args = (Vte.PtyFlags.DEFAULT, GLib.get_home_dir(), ['/bin/bash', '-i'],
                     None, GLib.SpawnFlags.DEFAULT, None)
             try:
                 terminal.spawn_async(*args, timeout=10000, cancellable=None, callback=started)
             except TypeError:
+                # Older introspection bindings expose a child_setup_data position.
                 terminal.spawn_async(*args, None, 10000, None, started, None)
         except (GLib.Error, TypeError, ValueError):
-            self.ended(index, terminal, 'Could not open the terminal. Check the VTE installation.')
+            self.ended(index, terminal, 'VTE could not open bash    click to retry')
 
     def ended(self, index, widget, error=''):
-        if self.case.closed or self.terminals[index] is not widget:
+        if self.closed or self.terminals[index] is not widget:
             return
-        self.terminals[index] = None
-        self.errors[index] = error
+        if self.state.current == index:
+            self.note = error
         self.state.ended(index)
-        widget.destroy()
+        pane = self.panes[index]
+        self.terminals[index] = self.panes[index] = self.rules[index] = None
+        pane.destroy()
         self.sync()
 
-    def rehearse(self):
-        if self.case.box.get_visible():
-            self.case.box.hide()
-            self.lab.set_label('Rehearse')
-        else:
-            self.case.box.set_no_show_all(False)
-            self.case.box.show_all()
-            self.case.box.set_no_show_all(True)
-            self.lab.set_label('Hide steps')
-            if self.case.trace is None:
-                self.case.load()
+    def query_changed(self, *_):
+        if not self.state.finding:
+            return
+        self.note = ''
+        self.terminals[self.state.current].search_set_regex(None, 0)
+        self.status_line()
+
+    def search(self, forward):
+        terminal = self.terminals[self.state.current]
+        query = self.find.get_text()
+        if not query:
+            return
+        try:
+            if terminal.search_get_regex() is None:
+                pattern = Vte.Regex.new_for_search(re.escape(query), -1, PCRE2_MULTILINE)
+                terminal.search_set_regex(pattern, 0)
+                terminal.search_set_wrap_around(True)
+            found = terminal.search_find_next() if forward else terminal.search_find_previous()
+            self.note = '' if found else 'no match'
+        except (GLib.Error, TypeError, ValueError):
+            self.note = 'search unavailable'
+        self.status_line()
 
     def shortcut(self, _window, event):
-        wanted = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
-        if event.state & Gtk.accelerator_get_default_mod_mask() != wanted:
+        state = self.state
+        if not state.active:
             return False
-        key = Gdk.keyval_name(event.keyval)
+        mods = event.state & Gtk.accelerator_get_default_mod_mask()
+        shift = Gdk.ModifierType.SHIFT_MASK
+        key = (Gdk.keyval_name(event.keyval) or '').lower()
+        i = state.current
+        if state.finding:
+            if key == 'escape':
+                self.note = ''
+                state.finding = False
+                self.sync()
+                return True
+            if key in ('return', 'kp_enter') and mods in (0, shift):
+                self.search(bool(mods))
+                return True
+            return False
+        if mods != (Gdk.ModifierType.CONTROL_MASK | shift):
+            return False
         slots = {'1': 0, '2': 1, '3': 2, 'exclam': 0, 'at': 1, 'numbersign': 2}
-        if key == 'space':
-            self.park()
-        elif key in slots:
-            self.choose(slots[key])
-        elif key in ('C', 'c') and self.state.accepts(self.state.current):
-            terminal = self.terminals[self.state.current]
-            if terminal.get_has_selection():
-                terminal.copy_clipboard_format(Vte.Format.TEXT)
-        elif key in ('H', 'h'):
-            self.hide()
+        if key in slots:
+            self.enter(slots[key])
+        elif key == 'space':
+            if state.exposed:
+                self.note = ''
+                state.park()
+                self.sync()
+            else:
+                self.enter()
+        elif key == 't':
+            self.paint(THEMES[(THEMES.index(self.theme) + 1) % len(THEMES)])
+        elif key in ('question', 'slash'):
+            self.note = '' if self.note else (
+                '1-3 shell   s split   f find   t theme   m monitor   space cover'
+                if self.narrow else
+                'ctrl+shift    1-3 shell    s split    f find    c/v copy/paste    +/-/0 zoom'
+                '    t theme    m monitor    space cover    ? keys')
+            self.status_line()
+        elif key == 'q':
+            if state.idle():
+                self.window.destroy()
+            else:
+                self.note = 'exit all shells first'
+                self.status_line()
+        elif not state.accepts(i):
+            return False
+        elif key == 's':
+            self.note = ''
+            if state.split():
+                self.open_shell(state.current)
+            self.sync()
+        elif key == 'm':
+            self.note = ''
+            state.monitor = not state.monitor
+            self.status_line()
+        elif key == 'f':
+            self.note = ''
+            state.finding = True
+            self.terminals[i].search_set_regex(None, 0)
+            self.sync()
+        elif key == 'c':
+            if self.terminals[i].get_has_selection():
+                self.terminals[i].copy_clipboard_format(Vte.Format.TEXT)
+        elif key == 'v':
+            self.terminals[i].paste_clipboard()
+        elif key in ('plus', 'equal', 'minus', 'underscore', '0', 'parenright'):
+            if key in ('0', 'parenright'):
+                self.zoom = 11
+            else:
+                self.zoom = min(20, max(8, self.zoom + (1 if key in ('plus', 'equal') else -1)))
+            for terminal in self.terminals:
+                if terminal is not None:
+                    terminal.set_font(Pango.FontDescription.from_string(
+                        'DejaVu Sans Mono %d' % self.zoom))
         else:
             return False
-        return True
-
-    def hide(self):
-        self.state.show(False)
-        self.sync()
-        self.window.hide()
-
-    def reveal(self):
-        self.state.show(True)
-        self.sync()
-        self.fit()
-        self.window.show()
-        self.window.deiconify()
-
-    def close(self):
-        if any(self.terminals):
-            self.state.park()
-            self.monitoring.set_active(False)
-            self.sync()
-            dialog = Gtk.MessageDialog(transient_for=self.window, modal=True,
-                                       message_type=Gtk.MessageType.QUESTION,
-                                       buttons=Gtk.ButtonsType.NONE,
-                                       text='Close all desktop shells?')
-            dialog.format_secondary_text('Closing the terminals can interrupt running work. '
-                                         'Use Hide to keep the shells running.')
-            dialog.add_button('Cancel', Gtk.ResponseType.CANCEL)
-            dialog.add_button('Close shells', Gtk.ResponseType.OK)
-            dialog.set_default_response(Gtk.ResponseType.CANCEL)
-            confirmed = dialog.run() == Gtk.ResponseType.OK
-            dialog.destroy()
-            if not confirmed:
-                return True
-        self.window.destroy()
         return True
 
     def shutdown(self, *_):
-        self.case.closed = True
+        self.closed = True
+        GLib.source_remove(self.clock)
         self.screen.disconnect(self.monitors)
         if self.monitor:
             self.monitor.disconnect(self.changed)
 
 
-def run():
-    app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
-    windows = []
+def run(theme=None, stop=False):
+    app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    surfaces = []
 
-    def activate(application):
-        if not windows:
-            windows.append(Surface(application))
+    def command(application, invocation):
+        args = invocation.get_arguments()[1:]
+        choice = args[0] if args else None
+        if choice == 'stop':
+            if surfaces:
+                if not surfaces[0].state.idle():
+                    return 1
+                surfaces[0].window.destroy()
+            return 0
+        if choice is not None and choice not in THEMES:
+            return 2
+        if not surfaces:
+            surfaces.append(Surface(application, choice or 'black'))
         else:
-            windows[0].reveal()
+            surface = surfaces[0]
+            if choice:
+                surface.paint(choice)
+            surface.fit()
+        return 0
 
-    app.connect('activate', activate)
-    return app.run(['desktop-terminal'])
+    app.connect('command-line', command)
+    args = ['desktop-terminal']
+    if stop:
+        args.append('stop')
+    elif theme:
+        args.append(theme)
+    return app.run(args)

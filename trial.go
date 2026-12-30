@@ -262,7 +262,7 @@ func welcome(t *term) error {
 		fmt.Fprintln(t.out, "  workstation-installer verify     Check the installed trial")
 		fmt.Fprintln(t.out, "  system-console              Inspect or rehearse changes")
 		fmt.Fprintln(t.out, "  desktop-hub                 Find applications or combine tasks")
-		fmt.Fprintln(t.out, "  desktop-terminal            Start a Bash workspace on demand")
+		fmt.Fprintln(t.out, "  desktop-terminal            Use Bash on the MATE wallpaper")
 		fmt.Fprintln(t.out, "Trisquel still provides the kernel and package updates.")
 	} else {
 		t.say(hold, "workstation-installer", err.Error())

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=desktop-terminal
-GenericName=Desktop shell workspaces
-Comment=Open Bash and rehearse changes in the desktop area
+GenericName=Terminal wallpaper
+Comment=Use the desktop as a live Bash terminal with split panes
 Exec=/usr/bin/desktop-terminal
 TryExec=/usr/bin/desktop-terminal
 Icon=utilities-terminal
 Terminal=false
 Categories=System;TerminalEmulator;
-Keywords=Trinity;Bash;workspace;simulation;
+Keywords=Trinity;Bash;workspace;wallpaper;split;
 StartupNotify=false

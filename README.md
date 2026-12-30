@@ -56,7 +56,7 @@ a machine for deployment.
 | --- | --- |
 | `workstation-installer` | Inspect, initialize or verify the workstation. |
 | `desktop-hub` | Search installed applications or open a group such as `research + write`. |
-| `desktop-terminal` | Open Bash workspaces in the desktop area and compare simulated changes. |
+| `desktop-terminal` | Use the MATE wallpaper for Bash, split panes and local readings. |
 | `system-console` | Step through a change, explain a hold and test wire failures. |
 | `system-coordinator` | Observe the MATE session and recover its own damaged journal when eligible. |
 
