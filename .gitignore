@@ -1,0 +1,12 @@
+/build/
+/private/
+__pycache__/
+*.py[cod]
+*.log
+*.key
+*.deb
+*.img
+*.iso
+*.pem
+.env
+.env.*

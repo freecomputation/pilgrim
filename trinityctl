@@ -1,0 +1,169 @@
+#!/usr/bin/python3 -I
+"""Trinity 0.1 local diagnostics. No persistent data collection."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+
+PIN = '1ef3f44c95287537959861605bb93fd1591f8f01a7f617c48da418efb776ae6e'
+BUNDLE_BYTES = 319705
+KEYS = {
+    'APT::Authentication::TrustCDROM': False,
+    'APT::Get::AllowUnauthenticated': False,
+    'Acquire::AllowInsecureRepositories': False,
+    'Acquire::AllowDowngradeToInsecureRepositories': False,
+    'Acquire::AllowWeakRepositories': False,
+    'Acquire::Check-Date': True,
+    'Acquire::Check-Valid-Until': True,
+}
+
+
+def run(args):
+    try:
+        result = subprocess.run(args, capture_output=True, timeout=8, check=True,
+                                env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+        if not result.stderr:
+            return result.stdout.decode('utf8').strip()
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def apt_rows(query=run):
+    args = ['/usr/bin/apt-config', 'shell']
+    for i, key in enumerate(KEYS):
+        args.extend(['V%d' % i, key + '/b'])
+    lines = set((query(args) or '').splitlines())
+    for i, (key, want) in enumerate(KEYS.items()):
+        expected = "V%d='%s'" % (i, str(want).lower())
+        opposite = "V%d='%s'" % (i, str(not want).lower())
+        state = 'CHECK' if opposite in lines else 'OK' if expected in lines else 'UNKNOWN'
+        yield state, key + ' expected ' + str(want).lower()
+
+
+def browser_rows(proc=Path('/proc')):
+    count = 0
+    for p in sorted(proc.iterdir(), key=lambda path: path.name):
+        if not p.name.isdecimal():
+            continue
+        try:
+            target = os.readlink(p / 'exe')
+            if target != '/usr/lib/abrowser/abrowser':
+                continue
+            fields = dict(line.split(':', 1) for line in (p / 'status').read_text(
+                errors='replace').splitlines() if ':' in line)
+            label = ''
+            for file in ('attr/apparmor/current', 'attr/current'):
+                try:
+                    label = (p / file).read_text(errors='replace').strip(' \n\x00')
+                    break
+                except OSError:
+                    continue
+            if os.readlink(p / 'exe') != target:
+                continue
+        except OSError:
+            continue
+        count += 1
+        mode = 'unknown'
+        for candidate in ('unconfined', 'complain', 'enforce', 'kill'):
+            if label == candidate or label.endswith(' (' + candidate + ')'):
+                mode = candidate
+        def numeric(key):
+            value = fields.get(key, '').strip()
+            return value if value.isdecimal() else '?'
+        yield 'INFO', ('Abrowser pid %s parent %s   AppArmor %s   Seccomp %s   NoNewPrivs %s'
+                       % (p.name, numeric('PPid'), mode, numeric('Seccomp'), numeric('NoNewPrivs')))
+    if not count:
+        yield 'UNKNOWN', 'No visible processes at /usr/lib/abrowser/abrowser'
+
+
+def bundle_row(binary):
+    """Compare a local file to the reviewed pin without running it."""
+    try:
+        info = binary.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            return 'CHECK', 'Noqed bundle must be a regular file'
+        if info.st_size != BUNDLE_BYTES:
+            return 'CHECK', 'Noqed bundle differs from reference 0.5.0'
+        fd = os.open(binary, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as source:
+            opened = os.fstat(fd)
+            if not os.path.samestat(info, opened) or not stat.S_ISREG(opened.st_mode):
+                return 'CHECK', 'Noqed bundle changed during inspection'
+            digest = hashlib.sha256(source.read(info.st_size + 1)).hexdigest()
+    except OSError:
+        return 'UNKNOWN', 'Noqed bundle unavailable'
+    if digest != PIN:
+        return 'CHECK', 'Noqed bundle differs from reference 0.5.0'
+    return 'OK', 'Noqed matches reference build 0.5.0'
+
+
+def rows():
+    yield from apt_rows()
+    yield bundle_row(Path('/usr/local/lib/noqed/noqed'))
+    for unit in ('noqed.service', 'noqed-home.service', 'noqed-packages.timer', 'noqed-privilege.timer'):
+        value = run(['/usr/bin/systemctl', 'show', '-p', 'ActiveState', '--value', unit])
+        yield ('UNKNOWN' if value is None else 'OK' if value == 'active' else 'CHECK'), unit + ' active'
+    for issue in ('mds', 'spec_store_bypass'):
+        try:
+            value = (Path('/sys/devices/system/cpu/vulnerabilities') / issue).read_text().strip()
+            state = 'CHECK' if 'vulnerable' in value.lower() else 'INFO'
+            yield state, issue + ' ' + ascii(value)
+        except OSError:
+            yield 'UNKNOWN', issue
+    yield from browser_rows()
+
+
+PILGRIM = {
+    'plan': 'inspect an existing Trisquel installation without changing it',
+    'preview': 'rehearse the Pilgrim display with no changes',
+}
+
+
+def journey():
+    if os.geteuid() == 0 or os.getuid() != os.geteuid():
+        print('Run Pilgrim from your ordinary desktop account.', file=sys.stderr)
+        return 1
+    root = Path(__file__).resolve().parent
+    if root == Path('/usr/bin'):
+        root = Path('/usr/lib/trinity')
+    if not (root / 'pilgrimlib' / 'cli.py').is_file():
+        print('Pilgrim needs the full Trinity source or workstation package.', file=sys.stderr)
+        return 1
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(root))
+    from pilgrimlib.cli import main as pilot
+    return pilot(sys.argv[1:])
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] in PILGRIM:
+        return journey()
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    for cmd, help_text in PILGRIM.items():
+        commands.add_parser(cmd, help=help_text)
+    commands.add_parser('check', help='check local settings and installed Noqed')
+    commands.add_parser('browser', help='inspect visible Abrowser processes')
+    bundle = commands.add_parser('verify-noqed', help='verify an offline Noqed 0.5.0 bundle')
+    bundle.add_argument('file', type=Path)
+    args = parser.parse_args()
+    cmd = args.command
+    if cmd == 'verify-noqed':
+        state, detail = bundle_row(args.file)
+        print('%-8s %s' % (state, detail))
+        return int(state != 'OK')
+    print('Trinity GNU/Linux   /   0.1 development   /   ' + cmd)
+    review = False
+    for flag, title in (rows() if cmd == 'check' else browser_rows()):
+        print('%-8s %s' % (flag, title))
+        review |= flag in ('UNKNOWN', 'CHECK')
+    print('Seccomp 2 means filter mode. Confirm browser roles in about:processes.')
+    return int(review)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
