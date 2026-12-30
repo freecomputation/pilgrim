@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package main
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 func (b *canvas) dial(cx, cy int, r, t, opacity float64) {
 	if opacity <= 0 {
@@ -139,7 +142,7 @@ func (b *canvas) title(t float64, y int) {
 	if f <= 0 {
 		return
 	}
-	s := max(1, min(b.w/59, b.h/59))
+	s := max(1, min(b.w/65, b.h/59))
 	gap := s * 3
 	name := "TRINITY"
 	x := (b.w - (len(name)*(5*s+gap) - gap)) / 2
@@ -190,14 +193,24 @@ func (b *canvas) render(t float64, preview, pixelText bool) {
 	t = math.Max(0, math.Min(duration, t))
 	dawn := (.2+.8*fade(t, 0, 8))*(1-fade(t, 9, 14)) + .37*fade(t, 23, 30)
 	b.sky(t, dawn)
-	b.landscape(t, (1-fade(t, 9, 14))+.65*fade(t, 23, 29))
+	b.landscape(t, (1-fade(t, 9, 14))+fade(t, 23, 29))
+	if t > 22 {
+		// Deepen the lake under the titles, retaining the moving reflections.
+		strength := fade(t, 22, 25)
+		for y := h / 2; y < h; y++ {
+			a := strength * ease((float64(y)/float64(h)-.51)*6)
+			for x := 0; x < w; x++ {
+				b.set(x, y, blend(b.at(x, y), 0x010b1e, .67*a))
+			}
+		}
+	}
 	b.grid(t, fade(t, 7.4, 10)*(1-fade(t, 11, 14)))
 	b.circuits(t, fade(t, 10.6, 14)*(1-fade(t, 20.5, 23.5)))
 	b.orbits(t, fade(t, 10, 13)*(1-fade(t, 16, 19)))
 	if t >= 13 {
 		f := fade(t, 20.8, 24.5)
 		y := int(float64(h) * (.50 - .195*f))
-		r := float64(h) * (.357 - .136*f)
+		r := math.Min(float64(h)*(.357-.136*f), float64(w)*.395)
 		b.dial(w/2, y, r, t, fade(t, 13, 15))
 		b.window(w/2, y, r, t)
 		flash := math.Exp(-math.Pow((t-20.7)*1.75, 2))
@@ -206,19 +219,26 @@ func (b *canvas) render(t float64, preview, pixelText bool) {
 			b.light(w/2, y-int(r*.15), h/5, h/5, sun, .55*flash)
 		}
 	}
-	b.title(t, h*61/100)
 	if pixelText {
+		b.title(t, h*62/100)
 		q := fade(t, .5, 1.95) * (1 - fade(t, 6, 7.6))
 		f := max(1, min(w/255, h/124))
 		b.text(w/2, h*26/100, f, 2*f, "THY WORD IS A LAMP UNTO MY FEET,", parchment, q)
 		b.text(w/2, h*26/100+11*f, f, 2*f, "AND A LIGHT UNTO MY PATH.", star, q)
-		b.text(w/2, h*26/100+25*f, max(1, f*2/3), 2*f, "PSALM 119:105", sun, q)
-		b.text(w/2, h*27/100, max(1, h/82), 2*f, "TRISQUEL", parchment, fade(t, 7.9, 9)*(1-fade(t, 10, 11.3)))
+		b.text(w/2, h*26/100+25*f, max(1, f*2/3), 2*f, "PSALM 119:105   /   KJV", sun, q)
+		b.text(w/2, h*27/100, max(1, min(h/82, w/55)), 2*f, "TRISQUEL", parchment, fade(t, 7.9, 9)*(1-fade(t, 10, 11.3)))
 		label := "PILGRIM    /    TRINITY GNU/LINUX"
 		if preview {
 			label = "PILGRIM    /    PREVIEW ONLY"
 		}
-		b.text(w/2, h*93/100, max(1, h/250), max(1, h/240), label, star, .87)
+		small := max(1, min(h/252, w/247))
+		b.box(0, h*91/100, w, h-h*91/100, 0x06142a)
+		b.box(0, h*91/100, w, 1, 0x274562)
+		b.text(w/2, h*94/100, small, small, label, star, .93)
+		if w >= 370*small && h >= 230 {
+			b.text(small*49, h*94/100, small, small, "ENTER TO SKIP", frost, .92)
+			b.text(w-small*49, h*94/100, small, small, fmt.Sprintf("00:%02d / 00:%02d", int(t), int(duration)), sun, .92)
+		}
 	}
 	for y := 0; y < h; y++ {
 		if y < h/100 || y >= h-h/100 {

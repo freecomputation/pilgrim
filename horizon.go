@@ -84,9 +84,9 @@ func (b *canvas) landscape(t, opacity float64) {
 	horizon := h * 74 / 100
 	cx := w / 2
 	rise := fade(t, 0, 10)
-	sy := horizon - int(float64(h)*(.035+.09*rise))
-	b.light(cx, sy, h*2/3, h*2/5, 0xff8449, .63*opacity)
-	b.light(cx, sy, h/4, h/4, 0xffb540, .66*opacity)
+	sy := horizon - int(float64(h)*(.066+.141*rise))
+	b.light(cx, sy, h*2/3, h*2/5, 0xff7b3a, .48*opacity)
+	b.light(cx, sy, h/4, h/4, 0xffa44b, .46*opacity)
 	b.light(cx, sy, w/2, max(h/55, 1), sun, .53*opacity)
 	r := max(2, h*7/100)
 	for y := -r; y <= r; y++ {
@@ -100,26 +100,34 @@ func (b *canvas) landscape(t, opacity float64) {
 		}
 	}
 	for layer, shade := range []rgb{0x70587a, 0x404976, 0x183756, 0x0a233f} {
-		last := 0
+		slope, last := 0., 0.
 		for x := 0; x < w; x++ {
 			u := float64(x) / float64(w)
 			distance := math.Abs(u*2 - 1)
 			p := u*6 + float64(layer)*16 + t*.003*float64(1+layer)
 			ridge := terrain(p, layer+11)
 			peak := .13 - .037*float64(layer) + .29*distance*distance
-			height := int(float64(h) * peak * (ridge + .53))
+			elevation := float64(h) * peak * (ridge + .53)
+			height := int(math.Round(elevation))
 			y0 := horizon - height
 			warm := unit(1-distance*1.45) * (.42 - .1*float64(layer))
 			light := blend(shade, 0xe59c87, warm)
-			if (last-y0)*(cx-x) < 0 {
-				light = blend(light, 0xd7a4a8, .18)
+			// Smooth the slope before quantizing the ridge. Neighboring
+			// columns shouldn't flash whenever a summit crosses a pixel.
+			if x > 0 {
+				slope = .9*slope + .1*(elevation-last)
 			}
-			last = y0
+			last = elevation
+			if x < cx {
+				light = blend(light, 0xfab494, unit(-slope)*.12)
+			} else {
+				light = blend(light, 0xfab494, unit(slope)*.12)
+			}
 			for y := y0; y <= horizon; y++ {
 				k := float64(y-y0) / float64(max(1, height))
 				c := blend(light, shade, ease(k*1.8))
 				if y == y0 && layer < 3 {
-					c = blend(c, 0xffce9c, .33)
+					c = blend(c, 0xffce9c, .26)
 				}
 				b.set(x, y, blend(b.at(x, y), c, opacity))
 			}
@@ -136,7 +144,7 @@ func (b *canvas) landscape(t, opacity float64) {
 			c := blend(reflected, 0x081b36, .36+.58*f)
 			dist := math.Abs(float64(x+jitter-cx)) / float64(h)
 			if dist < .055+.17*f && noise(y, x/max(2, h/50)) > .57 {
-				c = blend(c, sun, unit(1-dist/(.07+.17*f))*(1-f)*.8)
+				c = blend(c, sun, unit(1-dist/(.07+.17*f))*(1-f)*.74)
 			}
 			b.set(x, y, blend(b.at(x, y), c, opacity))
 		}
@@ -150,7 +158,10 @@ func (b *canvas) landscape(t, opacity float64) {
 			edge := 1 - float64(i)/float64(w*3/10)
 			base := int((.84 - .10*edge) * float64(h))
 			shade := blend(b.at(x, base), 0x030e21, opacity)
-			b.box(x, base, 1, int(.02*float64(h))+int(edge*float64(h)*.06), shade)
+			depth := max(1, int((.019+edge*.063)*float64(h)))
+			for j := 0; j < depth; j++ {
+				b.set(x, base+j, blend(shade, b.at(x, base+j), ease(float64(j)/float64(depth))))
+			}
 			if i%max(2, w/135) != 0 {
 				continue
 			}
@@ -168,7 +179,7 @@ func (b *canvas) grid(t, opacity float64) {
 	}
 	w, h := b.w, b.h
 	horizon := int(.66 * float64(h))
-	c := blend(0x0b2946, 0x4198b6, opacity)
+	c := blend(b.at(0, horizon), 0x4198b6, opacity)
 	for y := horizon; y < h; y++ {
 		f := float64(y-horizon) / float64(h-horizon)
 		for x := 0; x < w; x++ {
@@ -181,7 +192,7 @@ func (b *canvas) grid(t, opacity float64) {
 	for z := 0; z < 14; z++ {
 		d := math.Mod(float64(z)+t*1.6, 14) / 14
 		y := horizon + int(d*d*float64(h-horizon))
-		b.box(0, y, w, 1, blend(c, frost, .22*d))
+		b.box(0, y, w, 1, blend(c, frost, .22*d*opacity))
 	}
 }
 

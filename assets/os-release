@@ -1,0 +1,13 @@
+NAME="Trinity GNU/Linux"
+PRETTY_NAME="Trinity GNU/Linux 0.1 (Ecne trial)"
+ID=trisquel
+ID_LIKE=debian
+VERSION="12.0, Ecne"
+VERSION_ID="12.0"
+VERSION_CODENAME=ecne
+UBUNTU_CODENAME=noble
+VARIANT="Trinity Workstation Trial"
+VARIANT_ID=trinity
+HOME_URL="https://github.com/freecomputation/trinity"
+BUG_REPORT_URL="https://github.com/freecomputation/pilgrim/issues"
+LOGO=trinity

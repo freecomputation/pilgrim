@@ -70,7 +70,7 @@ func terminal(plain, still bool) *term {
 		return t
 	}
 	t.rich = t.width > cols && t.height >= rows+2
-	t.motion = t.rich && !still && os.Getenv("TRINITY_REDUCE_MOTION") != "1"
+	t.motion = t.width >= 53 && t.height >= 18 && !still && os.Getenv("TRINITY_REDUCE_MOTION") != "1"
 	t.rgb = os.Getenv("COLORTERM") == "truecolor" || os.Getenv("COLORTERM") == "24bit"
 	return t
 }
@@ -233,7 +233,7 @@ func scene(phase, tick int, preview bool) page {
 	p.line(0, "╭", "╮")
 	p.put(3, 0, gold, " ✦  PILGRIM ")
 	if preview {
-		p.put(50, 0, ice, " VISUAL REHEARSAL  /  0.1 ")
+		p.put(48, 0, ice, " VISUAL REHEARSAL  /  0.1 ")
 	} else {
 		p.put(54, 0, ice, " TRINITY  /  TRIAL ")
 	}
@@ -306,7 +306,21 @@ func scene(phase, tick int, preview bool) page {
 	}
 	return p
 }
-func (t *term) draw(p page) {
+func (t *term) welcomeCard() {
+	if !t.rich {
+		fmt.Fprintln(t.out, "TRINITY GNU/Linux    /    WORKBENCH    /    ECNE TRIAL")
+		return
+	}
+	p := scene(0, 24, false)
+	p.line(0, "╭", "╮")
+	p.put(3, 0, gold, " ✦  TRINITY WORKBENCH ")
+	p.put(54, 0, ice, " 0.1   /   ECNE ")
+	p.line(13, "╰", "╯")
+	t.draw(p, 14)
+	t.previous = 0
+}
+
+func (t *term) draw(p page, count int) {
 	var b strings.Builder
 	if t.previous > 0 {
 		fmt.Fprintf(&b, "\033[%dF", t.previous)
@@ -316,7 +330,12 @@ func (t *term) draw(p page) {
 		colors[i] = t.color(pigment(i), false)
 	}
 	bg := t.color(night, true)
-	for _, line := range p {
+	padding := strings.Repeat(" ", max(0, (min(t.width, 512)-cols)/2))
+	for _, line := range p[:count] {
+		if t.previous > 0 {
+			b.WriteString("\033[2K")
+		}
+		b.WriteString(padding)
 		b.WriteString(bg)
 		current := night
 		for _, c := range line {
@@ -333,7 +352,7 @@ func (t *term) draw(p page) {
 		b.WriteString(plainReset + "\n")
 	}
 	fmt.Fprint(t.out, b.String())
-	t.previous = rows
+	t.previous = count
 }
 func (t *term) panel(phase int, preview bool) {
 	if t.rich && (!t.measure() || t.width <= cols || t.height < rows+2) {
@@ -375,13 +394,17 @@ func (t *term) panel(phase int, preview bool) {
 				return
 			}
 		}
-		t.draw(scene(phase, tick, preview))
+		t.draw(scene(phase, tick, preview), rows)
 		if t.motion {
 			time.Sleep(70 * time.Millisecond)
 		}
 	}
 }
 func (t *term) preview() {
+	if t.rich && !t.motion {
+		t.panel(len(stages), true)
+		return
+	}
 	if !t.rich {
 		fmt.Fprintln(t.out, "TRINITY GNU/Linux  /  PILGRIM  /  VISUAL REHEARSAL ONLY")
 	}

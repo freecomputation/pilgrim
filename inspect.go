@@ -57,27 +57,37 @@ func number(path string) (int, bool) {
 // Subprocess diagnostics may contain private machine information. A read-only
 // probe only returns a bounded answer to its caller, never raw stderr.
 type limited struct {
-	bytes.Buffer
+	buf bytes.Buffer
 	max int
 }
 
 func (w *limited) Write(p []byte) (int, error) {
-	if len(p) > w.max-w.Len() {
+	if len(p) > w.max-w.buf.Len() {
 		return 0, fmt.Errorf("query output too long")
 	}
-	return w.Buffer.Write(p)
+	return w.buf.Write(p)
 }
+func systemEnv() []string {
+	return []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
+}
+
 func query(path string, args ...string) (string, bool) {
+	text, err := probe(systemEnv(), path, args...)
+	return text, err == nil
+}
+
+func probe(env []string, path string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
+	cmd.Env = env
+	cmd.WaitDelay = time.Second
 	out := &limited{max: 65536}
 	cmd.Stdout = out
-	if cmd.Run() != nil {
-		return "", false
+	if err := cmd.Run(); err != nil {
+		return "", err
 	}
-	return strings.TrimSpace(out.String()), true
+	return strings.TrimSpace(out.buf.String()), nil
 }
 
 func releaseMatches(text string) bool {
@@ -277,7 +287,7 @@ func database() finding {
 	return finding{okLevel, "Packages", "dpkg audit passed. No busy lock observed."}
 }
 
-var required = []string{"mate-session-manager", "mate-panel", "mate-terminal", "greybird-gtk-theme",
+var required = []string{"mate-session-manager", "mate-panel", "mate-terminal", "marco", "greybird-gtk-theme",
 	"trisquel-icon-theme", "libglib2.0-bin", "dconf-gsettings-backend", "sudo"}
 var optional = []string{"build-essential", "git", "gdb", "pkg-config", "guix", "qemu-system-x86"}
 
@@ -330,9 +340,12 @@ func missing(found map[string]bool, list []string) []string {
 
 func inspect() report {
 	arch, _ := query("/usr/bin/dpkg", "--print-architecture")
-	r := report{platform(readSmall("/etc/os-release"), arch, runtime.GOARCH, readSmall("/proc/cmdline"))}
-	vm, _ := query("/usr/bin/systemd-detect-virt", "--vm")
-	if vm == "kvm" || vm == "qemu" {
+	release := readSmall(identity)
+	if _, e := os.Lstat(identity); os.IsNotExist(e) {
+		release = readSmall(baseIdentity)
+	}
+	r := report{platform(release, arch, runtime.GOARCH, readSmall("/proc/cmdline"))}
+	if trialGuest() {
 		r = append(r, finding{okLevel, "Target", "QEMU virtual machine. Confirm it is disposable."})
 	} else if readSmall("/sys/class/dmi/id/product_version") == "ThinkPad X200" {
 		r = append(r, finding{note, "Target", "ThinkPad X200 reference hardware. Guest trial only."})
