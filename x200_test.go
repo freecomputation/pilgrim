@@ -74,7 +74,7 @@ type fakeX200 struct {
 func x200Fixture(state installState) *fakeX200 {
 	d := desktop{"'Orig'", "'Icons'", "'Marco'", [3]string{"'/synthetic/private.png'", "'scaled'", "100"}}
 	return &fakeX200{
-		x200Plan: x200Plan{state: state, appearance: d, profile: protection{installedNoqed, runtimeValues{2, 1, 1, 2, 2}}, digest: sha256.Sum256([]byte("approved fixture"))},
+		x200Plan: x200Plan{state: state, appearance: d, profile: protection{installedGuardian, runtimeValues{2, 1, 1, 2, 2}}, digest: sha256.Sum256([]byte("approved fixture"))},
 		desktop:  &fakeDesktop{desktop: d},
 	}
 }
@@ -172,7 +172,7 @@ func TestX200RejectsDriftBeforeEveryChange(t *testing.T) {
 					}
 					switch what {
 					case "source":
-						g.profile.source = mediaNoqed
+						g.profile.source = mediaGuardian
 					case "weak":
 						g.profile.values[0] = 1
 					case "lower":
@@ -201,7 +201,7 @@ func TestX200IncompleteEvidence(t *testing.T) {
 		f := x200Fixture(fresh)
 		switch what {
 		case "kit":
-			f.profile.source = mediaNoqed
+			f.profile.source = mediaGuardian
 		case "weak":
 			f.profile.values[1] = 0
 		case "missing":

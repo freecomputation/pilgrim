@@ -13,9 +13,9 @@ import (
 const x200Model = "ThinkPad X200"
 
 var (
-	errTarget    = errors.New("use the installed Trisquel 12 Ecne system on a physical ThinkPad X200")
-	errChanged   = errors.New("the X200 plan changed. Stop and check the system before resuming")
-	errX200Noqed = errors.New("check installed Noqed and all five runtime settings. Leave the existing coordinator in control")
+	errTarget       = errors.New("use the installed Trisquel 12 Ecne system on a physical ThinkPad X200")
+	errChanged      = errors.New("the X200 plan changed. Stop and check the system before resuming")
+	errX200Guardian = errors.New("check installed security-guardian and all five runtime settings. Leave the existing coordinator in control")
 )
 
 func physicalTarget(model, kind string, code int, filesystem, command string) bool {
@@ -54,8 +54,8 @@ type x200Plan struct {
 }
 
 func x200Runtime(p protection) error {
-	if p.source != installedNoqed || !p.values.meets(runtimeValues{}) {
-		return errX200Noqed
+	if p.source != installedGuardian || !p.values.meets(runtimeValues{}) {
+		return errX200Guardian
 	}
 	return nil
 }
@@ -67,7 +67,7 @@ func x200Readiness(files payload) (report, x200Plan) {
 		return append(checks, finding{hold, "Target", errTarget.Error()}), plan
 	}
 	if !checks.blocked() && x200Runtime(profile) != nil {
-		checks = append(checks, finding{hold, "Runtime", errX200Noqed.Error()})
+		checks = append(checks, finding{hold, "Runtime", errX200Guardian.Error()})
 	}
 	if !mateSession() {
 		checks = append(checks, finding{hold, "Desktop", "Use the ordinary local MATE desktop account."})
@@ -106,7 +106,7 @@ func (p x200Plan) recheck(now x200Plan, state installState) error {
 		return errChanged
 	}
 	if x200Runtime(p.profile) != nil || x200Runtime(now.profile) != nil || !now.profile.values.meets(p.profile.values) {
-		return errX200Noqed
+		return errX200Guardian
 	}
 	return nil
 }
@@ -133,12 +133,12 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 	fmt.Fprintln(t.out, "\nPhysical ThinkPad X200  /  installed Ecne desktop")
 	if p.state != installed {
 		fmt.Fprintln(t.out, "Preserve the Trisquel identity link and install the signed Trinity workstation package with sudo.")
-		fmt.Fprintln(t.out, "Includes Trinity identity, Pilgrim, Workbench, Gilead, session coordinator and themes.")
+		fmt.Fprintln(t.out, "Includes system-console, system-coordinator, MATE themes and Trinity identity.")
 	}
 	if !p.appearance.active() {
 		fmt.Fprintln(t.out, "Set this account's GTK, icon and window themes. Keep the wallpaper.")
 	}
-	fmt.Fprintln(t.out, "Keep the kernel, boot, disks, accounts, APT, AppArmor and Noqed policy unchanged.")
+	fmt.Fprintln(t.out, "Keep the kernel, boot, disks, accounts, APT, AppArmor and security-guardian policy unchanged.")
 	fmt.Fprintln(t.out, "No automatic restart. Removing the package alone cannot restore Trisquel.")
 	if !confirm(t.out, input, "CONVERT X200") {
 		fmt.Fprintln(t.out, "Cancelled. No changes made.")
@@ -152,21 +152,20 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 		return p.recheck(now, state)
 	}
 	t.stageStart(0)
+	t.say(okLevel, stages[0], t.evidence(0))
 	if err := t.follow(1, func() error { return check(p.state) }); err != nil {
 		return false, err
 	}
 	if p.state != installed {
 		t.stageStart(2)
-		t.say(note, "Package", "Using the signed package checked against the local rebuild.")
+		t.say(okLevel, stages[2], t.evidence(2))
 		if ops.sudo("-v") != nil {
 			return false, errors.New("authorization failed. No conversion started")
 		}
-		t.mutation(3)
 		t.stageStart(3)
 		expected := p.state
 		call := func(exe string, args ...string) error {
-			t.facts.state = expected
-			if err := t.quiet(3, func() error { return check(expected) }); err != nil {
+			if err := check(expected); err != nil {
 				return err
 			}
 			if err := ops.sudo(append([]string{"-n", "--", exe}, args...)...); err != nil {
@@ -180,9 +179,6 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 		}
 	} else {
 		t.say(okLevel, "03-04/06", "Reusing the verified package. No build or reinstall.")
-	}
-	if !p.appearance.active() {
-		t.mutation(4)
 	}
 	if err := check(installed); err != nil {
 		return false, err
@@ -209,22 +205,15 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 	return true, nil
 }
 
-func x200(t *term, graphics string, install bool) int {
+func x200(t *term, install bool) int {
 	t.hardware = true
 	files, err := runningFiles()
 	if err != nil {
-		t.say(hold, "X200", "Cannot read this Pilgrim build.")
+		t.say(hold, "X200", "Cannot read this workstation-installer build.")
 		return 1
 	}
-	fmt.Fprintln(t.out, "PILGRIM  /  TRINITY GNU/Linux  /  PHYSICAL X200")
-	var checks report
-	var plan x200Plan
-	if install {
-		t.facts.hardware = true
-		t.quiet(0, func() error { checks, plan = x200Readiness(files); return nil })
-	} else {
-		checks, plan = x200Readiness(files)
-	}
+	fmt.Fprintln(t.out, "workstation-installer  /  TRINITY GNU/Linux  /  PHYSICAL X200")
+	checks, plan := x200Readiness(files)
 	displayReport(t, checks)
 	if !install {
 		fmt.Fprintln(t.out, "Read-only assessment. No files or settings changed.")
@@ -243,9 +232,9 @@ func x200(t *term, graphics string, install bool) int {
 		t.say(hold, "X200", "Use the verified kit executable in the local MATE terminal.")
 		return 1
 	}
-	t.facts = measured(files, plan.profile, plan.appearance, plan.state, true)
-	t.facts.kit = fmt.Sprintf("%X", plan.digest[:8])
-	if err := t.quiet(2, func() error { return files.matchesRelease(plan.digest) }); err != nil {
+	t.facts = measured(files, plan.profile)
+	t.facts.kit = fmt.Sprintf("%x", plan.digest)
+	if err := files.matchesRelease(plan.digest); err != nil {
 		t.say(hold, "Package", err.Error())
 		return 1
 	}
@@ -258,9 +247,9 @@ func x200(t *term, graphics string, install bool) int {
 		}
 		// Only after the release, session and decision have been checked.
 		// The coordinator owns any repairs on a physical workstation.
-		live, err := reportedRuntime(installedNoqed)
+		live, err := reportedRuntime(installedGuardian)
 		if err != nil || live != now.profile.values {
-			return x200Plan{}, errX200Noqed
+			return x200Plan{}, errX200Guardian
 		}
 		return now, nil
 	}
@@ -274,7 +263,7 @@ func x200(t *term, graphics string, install bool) int {
 		return 1
 	}
 	if changed {
-		finish(t, graphics)
+		finish(t)
 	}
 	return 0
 }

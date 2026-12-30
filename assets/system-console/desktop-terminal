@@ -1,0 +1,37 @@
+#!/usr/bin/python3 -I
+"""Run the Trinity desktop terminal as an ordinary desktop user."""
+
+import argparse
+import os
+from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / 'lib/trinity/desktop-terminal' if HERE.name == 'bin' else HERE / 'terminal_core'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='check dependencies without starting a shell')
+    args = parser.parse_args()
+    if os.getuid() == 0 or os.getuid() != os.geteuid() or os.getgid() != os.getegid():
+        parser.error('use your regular desktop account')
+    if not os.access('/bin/bash', os.X_OK):
+        parser.error('Bash is unavailable')
+    sys.path.insert(0, str(CORE))
+    try:
+        from desktop_surface import run, check_style
+    except (ImportError, ValueError):
+        parser.error('install python3-gi, gir1.2-gtk-3.0 and gir1.2-vte-2.91')
+    if args.check:
+        check_style()
+        print('desktop-terminal   GTK 3, VTE and Bash available. No shell started.')
+        return 0
+    if not os.environ.get('DISPLAY') or not os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
+        parser.error('run from your local MATE desktop session')
+    return run()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

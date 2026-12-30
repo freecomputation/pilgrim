@@ -1,0 +1,186 @@
+#!/usr/bin/python3 -I
+"""Plan a group of desktop applications without executing typed commands."""
+
+from pathlib import Path
+import sys
+import os
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / 'lib/trinity/desktop-hub' if HERE.name == 'bin' else HERE / 'desktop'
+sys.path.insert(0, str(CORE))
+
+from workspace_planner import TASKS, dispatch, match, workspace
+
+
+def main():
+    if len(sys.argv) > 1:
+        print('Run desktop-hub in MATE to search installed applications or combine tasks.')
+        return int(sys.argv[1:] != ['--help'])
+    if os.getuid() == 0 or os.geteuid() != os.getuid() or os.getgid() != os.getegid():
+        sys.exit('Open desktop-hub as the desktop user.')
+    try:
+        import gi
+        gi.require_version('Gtk', '3.0')
+        gi.require_version('Gdk', '3.0')
+        from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+    except (ImportError, ValueError):
+        sys.exit('desktop-hub requires Python 3 with GTK 3 introspection.')
+
+    def activate(app):
+        if app.get_windows():
+            app.get_windows()[0].present()
+            return
+        window = Gtk.ApplicationWindow(application=app, title='Trinity  /  desktop-hub')
+        window.set_name('desktop-hub')
+        window.set_icon_name('trinity')
+        window.set_position(Gtk.WindowPosition.CENTER)
+        display = window.get_screen().get_display()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        if monitor:
+            area = monitor.get_workarea()
+            window.set_default_size(min(756, area.width - 28), min(556, area.height - 36))
+        style = Gtk.CssProvider()
+        style.load_from_data((CORE / 'hub.css').read_bytes())
+        Gtk.StyleContext.add_provider_for_screen(
+            window.get_screen(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        def label(title, role):
+            item = Gtk.Label(label=title, xalign=0)
+            item.get_style_context().add_class(role)
+            item.set_ellipsize(Pango.EllipsizeMode.END)
+            return item
+
+        apps = {}
+        for entry in Gio.AppInfo.get_all():
+            key = entry.get_id()
+            if key and key != 'desktop-hub.desktop' and entry.should_show():
+                apps[key] = entry
+        titles = {key: ' '.join(item.get_display_name().split())[:100]
+                  for key, item in apps.items()}
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        window.add(frame)
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        header.get_style_context().add_class('mast')
+        header.pack_start(label('TRINITY    /    WORKSPACES', 'eyebrow'), False, False, 0)
+        header.pack_start(label('What do you want to do?', 'headline'), False, False, 0)
+        query = Gtk.SearchEntry()
+        query.set_max_length(128)
+        query.set_placeholder_text('Search apps or combine tasks, e.g. research + write')
+        header.pack_start(query, False, False, 0)
+        frame.pack_start(header, False, False, 0)
+        pane = Gtk.ScrolledWindow()
+        pane.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        results = Gtk.ListBox()
+        results.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        results.set_activate_on_single_click(True)
+        pane.add(results)
+        frame.pack_start(pane, True, True, 0)
+        message = label('', 'receipt')
+        frame.pack_end(message, False, False, 0)
+
+        def launch(key):
+            context = display.get_app_launch_context()
+            context.set_timestamp(Gtk.get_current_event_time())
+            try:
+                return apps[key].launch([], context)
+            except GLib.Error:
+                return False
+
+        def start(_box, item):
+            if not item:
+                return
+            plan = item.plan
+            if plan['missing']:
+                message.set_text('Unavailable here    ' + ', '.join(plan['missing']))
+                return
+            opened = dispatch(plan, launch)
+            if opened == plan['ids']:
+                window.destroy()
+            else:
+                name = titles[plan['ids'][len(opened)]]
+                message.set_text('Could not start ' + name + '. Already opened    ' + str(len(opened)))
+
+        def add(plan):
+            item = Gtk.ListBoxRow()
+            item.plan = plan
+            bar = Gtk.Box(spacing=16)
+            bar.set_border_width(10)
+            icon = plan['icon']
+            if isinstance(icon, str):
+                image = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR)
+            elif icon:
+                image = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.LARGE_TOOLBAR)
+            else:
+                image = Gtk.Image.new_from_icon_name('application-x-executable', Gtk.IconSize.LARGE_TOOLBAR)
+            image.set_pixel_size(30)
+            bar.pack_start(image, False, False, 8)
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            column.pack_start(label(plan['title'], 'task'), False, False, 0)
+            names = '    +    '.join(titles[key] for key in plan['ids'])
+            if plan['missing']:
+                names = 'Missing    ' + ', '.join(plan['missing'])
+            sub = label(names, 'subtitle')
+            column.pack_start(sub, False, False, 0)
+            bar.pack_start(column, True, True, 0)
+            bar.pack_end(label('HOLD' if plan['missing'] else 'Open  →', 'hint'), False, False, 10)
+            item.set_tooltip_text(names)
+            item.add(bar)
+            results.add(item)
+
+        def populate(*_):
+            for child in results.get_children():
+                results.remove(child)
+            text = query.get_text().strip()
+            names = list(TASKS) if not text else [name for name in TASKS if name.startswith(text.lower())]
+            if '+' in text:
+                names = [text]
+            try:
+                for name in names:
+                    add(workspace(name, titles))
+            except ValueError:
+                message.set_text('Choose tasks    ' + ', '.join(TASKS))
+                return
+            if text and '+' not in text:
+                for key in match(text, titles):
+                    add({'title': titles[key], 'icon': apps[key].get_icon(),
+                         'ids': [key], 'missing': []})
+            results.show_all()
+            first = results.get_row_at_index(0)
+            if first:
+                results.select_row(first)
+            message.set_text('Enter   Open selected      Ctrl+K   Search      Esc   Close'
+                             if first else 'No matching task or application')
+            pane.get_vadjustment().set_value(0)
+
+        def key(_window, event):
+            if event.keyval == Gdk.KEY_Escape:
+                window.destroy()
+                return True
+            if event.state & Gdk.ModifierType.CONTROL_MASK and event.keyval == Gdk.KEY_k:
+                query.grab_focus()
+                query.select_region(0, -1)
+                return True
+            if query.has_focus() and event.keyval == Gdk.KEY_Down:
+                first = results.get_row_at_index(0)
+                if first:
+                    first.grab_focus()
+                return True
+            return False
+
+        window.connect('key-press-event', key)
+        results.connect('row-activated', start)
+        query.connect('changed', populate)
+        query.connect('activate', lambda _entry: start(results, results.get_selected_row()))
+        populate()
+        window.show_all()
+        query.grab_focus()
+
+    app = Gtk.Application(application_id='org.freecomputation.Trinity.DesktopHub',
+                          flags=Gio.ApplicationFlags.FLAGS_NONE)
+    app.connect('activate', activate)
+    return app.run(['desktop-hub'])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

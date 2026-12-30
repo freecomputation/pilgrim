@@ -10,7 +10,6 @@ import (
 )
 
 func displayReport(t *term, r report) {
-	t.previous = 0
 	for _, f := range r {
 		t.say(f.level, f.area, f.text)
 	}
@@ -37,9 +36,9 @@ func needsAdmin(state installState, values runtimeValues) bool {
 	return state != installed || values.pending() != 0
 }
 
-func trial(t *term, graphics string) error {
+func trial(t *term) error {
 	if os.Getuid() == 0 || os.Geteuid() != os.Getuid() {
-		return errors.New("run Pilgrim as the ordinary desktop user")
+		return errors.New("run workstation-installer as the ordinary desktop user")
 	}
 	if !trialGuest() {
 		return errors.New("this trial only runs inside a disposable QEMU or KVM guest")
@@ -47,7 +46,7 @@ func trial(t *term, graphics string) error {
 	if !mateSession() || !interactive(t) {
 		return errors.New("open a terminal in the guest's own MATE desktop")
 	}
-	fmt.Fprintln(t.out, "PILGRIM  /  TRINITY GNU/Linux  /  DISPOSABLE GUEST TRIAL")
+	fmt.Fprintln(t.out, "workstation-installer  /  TRINITY GNU/Linux  /  DISPOSABLE GUEST TRIAL")
 	checks, profile := readiness(true)
 	displayReport(t, checks)
 	if checks.blocked() {
@@ -73,14 +72,14 @@ func trial(t *term, graphics string) error {
 		fmt.Fprintln(t.out, "Trinity is already installed and verified. No changes made.")
 		return nil
 	}
-	t.facts = measured(files, profile, before, state, false)
+	t.facts = measured(files, profile)
 	t.showPlan()
 	fmt.Fprintln(t.out, "\nOnly continue on a disposable guest with a clean snapshot.")
 	if profile.values.pending() > 0 {
-		fmt.Fprintln(t.out, "Noqed will use sudo to raise the listed settings for this boot.")
+		fmt.Fprintln(t.out, "security-guardian will use sudo to raise the listed settings for this boot.")
 		fmt.Fprintln(t.out, "This can affect programs sharing temporary files or using fixed addresses.")
 	} else {
-		fmt.Fprintln(t.out, "Noqed will verify the five runtime settings. No change is needed.")
+		fmt.Fprintln(t.out, "security-guardian will verify the five runtime settings. No change is needed.")
 	}
 	fmt.Fprintln(t.out, "Leave the firewall, services, startup policy and trusted references unchanged.")
 	if state == fresh {
@@ -92,7 +91,7 @@ func trial(t *term, graphics string) error {
 	}
 	if state != installed {
 		fmt.Fprintln(t.out, "Install the local trial package with sudo. It includes this executable,")
-		fmt.Fprintln(t.out, "Trinity identity, Workbench, Gilead, user session coordinator and themes.")
+		fmt.Fprintln(t.out, "Trinity identity, system-console, system-coordinator and MATE themes.")
 	}
 	if !before.active() {
 		fmt.Fprintln(t.out, "Apply the theme to this MATE account. Keep the existing wallpaper.")
@@ -128,7 +127,6 @@ func trial(t *term, graphics string) error {
 	}
 	if profile.values.pending() != 0 {
 		t.stageStart(1)
-		t.mutation(1)
 		// Before a runtime repair, recheck the target that was approved.
 		current, err := files.state()
 		if err != nil {
@@ -138,17 +136,16 @@ func trial(t *term, graphics string) error {
 		if err != nil || latest != before || current != state {
 			return errors.New("the guest changed during confirmation. Review the plan again")
 		}
-		t.say(note, "Noqed", "Raising the listed runtime settings for this boot.")
+		t.say(note, "security-guardian", "Raising the listed runtime settings for this boot.")
 		if err := profile.prepare(guestProfile, func(string) error {
-			return profile.applyNoqed(coordinatorStatus, checkRepairTarget, administer)
+			return profile.applyGuardian(coordinatorStatus, checkRepairTarget, administer)
 		}); err != nil {
 			return err
 		}
-		t.say(okLevel, "Noqed", t.evidence(1))
+		t.say(okLevel, "security-guardian", t.evidence(1))
 	} else if err := t.follow(1, func() error {
-		// A changed profile always stops here. This renderer only
-		// accompanies the read-only branch, never a repair command.
-		return profile.prepare(guestProfile, func(string) error { return errNoqedDrift })
+		// Never turn a changed profile into an unapproved repair.
+		return profile.prepare(guestProfile, func(string) error { return errGuardianDrift })
 	}); err != nil {
 		return err
 	}
@@ -171,9 +168,6 @@ func trial(t *term, graphics string) error {
 		}
 		t.say(okLevel, stages[3], t.evidence(3))
 	}
-	if !before.active() {
-		t.mutation(4)
-	}
 	if err := t.follow(4, func() error { return activate(setting, before) }); err != nil {
 		return err
 	}
@@ -189,19 +183,8 @@ func trial(t *term, graphics string) error {
 		return err
 	}
 
-	finish(t, graphics)
+	finish(t)
 	return nil
-}
-
-func finish(t *term, graphics string) {
-	// The film depicts a completed transition. It never masks a live
-	// password prompt, package-manager output or an installation error.
-	if err := t.film(false, graphics); err != nil {
-		fmt.Fprintln(os.Stderr, "The trial verified, but the terminal could not display the film.")
-	}
-	t.motion = false
-	t.panel(len(stages), false)
-	fmt.Fprintln(t.out, "Workstation verified. Open Trinity Workbench or Gilead from the applications menu.")
 }
 
 // Revalidate the observed state after consent and any package assembly.
@@ -209,7 +192,7 @@ func finish(t *term, graphics string) {
 func (files payload) install(t *term, state installState, check func() (installState, error), admin adminCommand) error {
 	deb := ""
 	if state != installed {
-		dir, err := os.MkdirTemp("/tmp", "pilgrim-")
+		dir, err := os.MkdirTemp("/tmp", "workstation-installer-")
 		if err != nil {
 			return errors.New("cannot create a private package staging directory")
 		}
@@ -224,27 +207,15 @@ func (files payload) install(t *term, state installState, check func() (installS
 		}); err != nil {
 			return err
 		}
-		t.mutation(3)
 		t.stageStart(3)
 	}
-	var current installState
-	var err error
-	if state == installed {
-		current, err = check()
-	} else {
-		err = t.quiet(3, func() error {
-			var e error
-			current, e = check()
-			return e
-		})
-	}
+	current, err := check()
 	if err != nil {
 		return err
 	}
 	if current != state {
 		return errors.New("the package or system identity changed. Check the guest")
 	}
-	t.previous = 0
 	if state == installed {
 		t.say(okLevel, "03-04/06", "Reusing the verified package. No build or reinstall.")
 		return nil
@@ -274,24 +245,27 @@ func verify(t *term) error {
 		return err
 	}
 	if current.pending() != 0 {
-		return errors.New("runtime settings are below the Noqed profile. Review pilgrim plan")
+		return errors.New("runtime settings are below the security-guardian profile. Review workstation-installer plan")
 	}
-	t.say(okLevel, "Runtime", "Five live settings meet the Noqed profile for this boot.")
+	t.say(okLevel, "Runtime", "Five live settings meet the security-guardian profile for this boot.")
 	fmt.Fprintln(t.out, "Trinity GNU/Linux  /  Ecne workstation trial verified.")
 	return nil
 }
 
-func workbench(t *term) error {
-	t.welcomeCard()
+func welcome(t *term) error {
+	fmt.Fprintln(t.out, "Trinity GNU/Linux  /  workstation verification")
 	err := verify(t)
 	if err == nil {
 		fmt.Fprintln(t.out)
-		fmt.Fprintln(t.out, "  pilgrim plan       Check the machine and available developer tools")
-		fmt.Fprintln(t.out, "  pilgrim preview    Play the Pilgrim film")
-		fmt.Fprintln(t.out, "  pilgrim verify     Check the installed trial")
+		fmt.Fprintln(t.out, "  workstation-installer plan       Check the machine and available developer tools")
+		fmt.Fprintln(t.out, "  workstation-installer preview    Review the six conversion stages")
+		fmt.Fprintln(t.out, "  workstation-installer verify     Check the installed trial")
+		fmt.Fprintln(t.out, "  system-console              Inspect or rehearse changes")
+		fmt.Fprintln(t.out, "  desktop-hub                 Find applications or combine tasks")
+		fmt.Fprintln(t.out, "  desktop-terminal            Start a Bash workspace on demand")
 		fmt.Fprintln(t.out, "Trisquel still provides the kernel and package updates.")
 	} else {
-		t.say(hold, "Workbench", err.Error())
+		t.say(hold, "workstation-installer", err.Error())
 	}
 	if interactive(t) {
 		fmt.Fprint(t.out, "Press Enter to close  ")

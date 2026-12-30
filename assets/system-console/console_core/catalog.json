@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "system-kernel": {
+    "revision": "ec18e783984c5225c4e86c6be6763bfbba7fc3b52570764592331d46b2512b29",
+    "control": "GNU Linux-libre",
+    "reference": "6.8.0-155.155trisquel39",
+    "release": "6.8.0-155-generic",
+    "first_version": "0.1",
+    "candidate": null
+  },
+  "system-coordinator": {
+    "revision": "fe550082297caa707c4d1a5ad016ec237cad7c9979ccce1c676beb1ebca269b2",
+    "inputs": [
+      {
+        "file": "decision_engine.py",
+        "sha256": "59bf5f80f84978b7bfac584d6a7c0c8f2e25d4cdab90df01bee1ad52993f2a64"
+      },
+      {
+        "file": "event_matrix.py",
+        "sha256": "b43b8067378beaa9b4c5c025626bcaaf7dce28cf07b4f25847bafb4c25493d2e"
+      },
+      {
+        "file": "observations.py",
+        "sha256": "943572c23026555442ae44c1eff1345f239f5fa9f9836c5120f42bc6c42464b6"
+      },
+      {
+        "file": "coordinator.py",
+        "sha256": "0097510f5ca019dab9a26778ad120cb7192c0c55005dbfcf54d4a96eacda86e9"
+      },
+      {
+        "file": "records.py",
+        "sha256": "66bba2249e138894cad9fa1842fc80af08257e3ea7f19a4b8f8b002048fa18df"
+      },
+      {
+        "file": "self_repair.py",
+        "sha256": "270c1c8a44472a474b2b4663a8d259e95d49d8281a3003fb31e41888b6d3d621"
+      },
+      {
+        "file": "tuning.py",
+        "sha256": "a45b4d2d7ffb5a98d775b6e5213d86a2a55f7252f902d834b2e858f05dd7e0cd"
+      },
+      {
+        "file": "system-coordinator",
+        "sha256": "bb220c08fa5db970b2a129281a31b90800a544e6fc91e18b2def166a296f646f"
+      }
+    ]
+  },
+  "workstation-installer": {
+    "preview": "0.1~trial2+x200.5",
+    "interface": "init"
+  },
+  "security-guardian": {
+    "revision": "1d89f43e64b914f1805a9613a5c23706151638ac02d12b185d1bc5ee3eade6c3",
+    "version": "0.5.0",
+    "bytes": 322629,
+    "sha256": "99cf3827da424e333154429d428c395e5dc62f7cd36f82975fe9536b6848da81"
+  },
+  "desktop-terminal": {
+    "revision": "89bca45179274019a0311ad05fc47d6f0d5cfcb1acf0a2f78bfa38f838650475",
+    "inputs": [
+      {
+        "file": "desktop-terminal",
+        "sha256": "d78746b18ec7d539b8b221a9acd0d4355b2c9c5bcf90469bbd8a3ce61d899bc3"
+      },
+      {
+        "file": "desktop/desktop-terminal.desktop",
+        "sha256": "73feaf9859b386fd8dd20ad01b289dcfbc6a3aff4d42594815fcb8eebadc70ed"
+      },
+      {
+        "file": "terminal_core/desktop_surface.py",
+        "sha256": "ce5fdb8c25e36e9bdd0876b1c7faaa814113c89ac88950b3df84e2dc83db6ca2"
+      },
+      {
+        "file": "terminal_core/shell_workspace.py",
+        "sha256": "c4f7c690783830b680b6aa7842591a0e36831e964eebe33b26f1a236fa2391d5"
+      },
+      {
+        "file": "terminal_core/surface.css",
+        "sha256": "04241aeddcb198881872c8b266963b43030e86856b13b59ccdf5cf59a15905c5"
+      }
+    ]
+  }
+}

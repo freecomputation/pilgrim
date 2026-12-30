@@ -21,12 +21,12 @@ import (
 // a key, approve itself, or attest that this machine can be recovered.
 const (
 	kitDir         = "/opt/trinity/x200"
-	kitProgram     = kitDir + "/pilgrim"
+	kitProgram     = kitDir + "/workstation-installer"
 	kitDeb         = kitDir + "/trinity-workstation.deb"
 	kitSums        = kitDir + "/SHA256SUMS"
 	kitSignature   = kitSums + ".sig"
 	kitRecovery    = kitDir + "/RECOVERY.md"
-	publicKeys     = "/etc/trinity/pilgrim-release.gpg"
+	publicKeys     = "/etc/trinity/workstation-installer-release.gpg"
 	approvalFile   = "/etc/trinity/x200.approved"
 	maxReleaseFile = 32 << 20
 )
@@ -38,11 +38,11 @@ var (
 	errKit       = errors.New("approved X200 release files missing, unsafe or changed")
 	errApproval  = errors.New("missing or invalid local release and recovery approval for this X200")
 	errSignature = errors.New("cannot authenticate the X200 release with the approved signing key")
-	errPackage   = errors.New("the signed package does not match this Pilgrim build")
+	errPackage   = errors.New("the signed package does not match this workstation-installer build")
 )
 
 func releaseSums(binary, deb []byte) []byte {
-	return []byte(fmt.Sprintf("%x  pilgrim\n%x  trinity-workstation.deb\n%x  RECOVERY.md\n",
+	return []byte(fmt.Sprintf("%x  workstation-installer\n%x  trinity-workstation.deb\n%x  RECOVERY.md\n",
 		sha256.Sum256(binary), sha256.Sum256(deb), sha256.Sum256(recoveryGuide)))
 }
 
@@ -51,7 +51,7 @@ func releaseSums(binary, deb []byte) []byte {
 func buildCandidate(parent string, files payload) (string, error) {
 	info, err := os.Lstat(parent)
 	if err != nil || !info.IsDir() || len(files) == 0 || files[0].name != program {
-		return "", errors.New("use an existing build directory and a complete Pilgrim build")
+		return "", errors.New("use an existing build directory and a complete workstation-installer build")
 	}
 	out, err := os.MkdirTemp(parent, "x200-")
 	if err != nil {
@@ -79,7 +79,7 @@ func buildCandidate(parent string, files payload) (string, error) {
 		return "", err
 	}
 	for _, f := range []installedFile{
-		{"pilgrim", 0755, files[0].data},
+		{"workstation-installer", 0755, files[0].data},
 		{"trinity-workstation.deb", 0644, deb},
 		{"RECOVERY.md", 0644, recoveryGuide},
 		{"SHA256SUMS", 0644, releaseSums(files[0].data, deb)},
@@ -149,7 +149,7 @@ func validFingerprint(s string) bool {
 }
 
 // One local authorization is bound to one exact release, including its
-// recovery guide. Pilgrim only reads this record. It never creates it.
+// recovery guide. workstation-installer only reads this record. It never creates it.
 func approvedSigner(record, sums []byte) (string, error) {
 	signer, _, ok := strings.Cut(string(record), "\n")
 	if !ok || !validFingerprint(signer) || string(record) != fmt.Sprintf("%s\n%x\nX200 recovery tested\n", signer, sha256.Sum256(sums)) {
@@ -245,7 +245,7 @@ func x200Release(files payload) ([32]byte, error) {
 // Rebuild unprivileged before consent. Even a signed package must contain
 // exactly the expected payload and no extra maintainer scripts.
 func (files payload) matchesRelease(want [32]byte) error {
-	dir, err := os.MkdirTemp("/tmp", "pilgrim-")
+	dir, err := os.MkdirTemp("/tmp", "workstation-installer-")
 	if err != nil {
 		return errPackage
 	}

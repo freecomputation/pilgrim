@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=system-console
+GenericName=Trinity system console
+Comment=Rehearse changes, inspect the workstation and review security updates
+Icon=system-console
+Exec=/usr/bin/system-console
+TryExec=/usr/bin/system-console
+Terminal=true
+Categories=System;Monitor;
+Keywords=Trinity;system-console;repairs;simulation;kernel;updates;

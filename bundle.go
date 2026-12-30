@@ -22,14 +22,21 @@ const (
 	baseIdentity     = "/usr/lib/os-release"
 	previousIdentity = "/etc/os-release.trisquel"
 	vendorLink       = "../usr/lib/os-release"
-	program          = "/usr/bin/pilgrim"
+	program          = "/usr/bin/workstation-installer"
 	manifest         = "/usr/share/trinity-workstation/files.sha256"
 )
 
 // Keep this list explicit. No workspace directory or personal state is packed.
 //
-//go:embed LICENSE assets/seal.svg assets/os-release assets/trinity-workbench.desktop
+//go:embed LICENSE assets/seal.svg assets/os-release assets/workstation-installer.desktop
 //go:embed assets/interface.theme assets/icons.theme assets/metacity-theme-1.xml assets/gtkrc assets/gtk.css
+//go:embed assets/icons/apps/desktop-hub.svg
+//go:embed assets/icons/apps/system-console.svg
+//go:embed assets/icons/apps/utilities-terminal.svg
+//go:embed assets/icons/places/folder.svg
+//go:embed assets/icons/places/user-home.svg
+//go:embed assets/morning-ridge.svg
+//go:embed assets/backgrounds.xml
 var resources embed.FS
 
 type installedFile struct {
@@ -48,7 +55,7 @@ func workstationFiles(binary []byte) (payload, error) {
 	for _, asset := range []struct{ dst, src string }{
 		{identity, "assets/os-release"},
 		{"/usr/share/doc/trinity-workstation/copyright", "LICENSE"},
-		{"/usr/share/applications/trinity-workbench.desktop", "assets/trinity-workbench.desktop"},
+		{"/usr/share/applications/workstation-installer.desktop", "assets/workstation-installer.desktop"},
 		{"/usr/share/themes/Trinity/index.theme", "assets/interface.theme"},
 		{"/usr/share/themes/Trinity/gtk-2.0/gtkrc", "assets/gtkrc"},
 		{"/usr/share/themes/Trinity/gtk-3.0/gtk.css", "assets/gtk.css"},
@@ -58,6 +65,13 @@ func workstationFiles(binary []byte) (payload, error) {
 		{"/usr/share/icons/Trinity/scalable/places/distributor-logo.svg", "assets/seal.svg"},
 		{"/usr/share/icons/Trinity/scalable/apps/trinity.svg", "assets/seal.svg"},
 		{"/usr/share/pixmaps/trinity.svg", "assets/seal.svg"},
+		{"/usr/share/icons/Trinity/scalable/apps/desktop-hub.svg", "assets/icons/apps/desktop-hub.svg"},
+		{"/usr/share/icons/Trinity/scalable/apps/system-console.svg", "assets/icons/apps/system-console.svg"},
+		{"/usr/share/icons/Trinity/scalable/apps/utilities-terminal.svg", "assets/icons/apps/utilities-terminal.svg"},
+		{"/usr/share/icons/Trinity/scalable/places/folder.svg", "assets/icons/places/folder.svg"},
+		{"/usr/share/icons/Trinity/scalable/places/user-home.svg", "assets/icons/places/user-home.svg"},
+		{"/usr/share/backgrounds/trinity/morning-ridge.svg", "assets/morning-ridge.svg"},
+		{"/usr/share/mate-background-properties/trinity.xml", "assets/backgrounds.xml"},
 	} {
 		data, err := resources.ReadFile(asset.src)
 		if err != nil || len(data) == 0 {
@@ -65,13 +79,11 @@ func workstationFiles(binary []byte) (payload, error) {
 		}
 		files = append(files, installedFile{asset.dst, 0644, data})
 	}
-	extra, err := componentFiles(gileadAssets)
+	extra, err := componentFiles(consoleAssets)
 	if err != nil {
 		return nil, err
 	}
 	files = append(files, extra...)
-	files = append(files, installedFile{"/usr/bin/workstation-installer", 0755,
-		[]byte("#!/bin/sh\nexec /usr/bin/pilgrim \"$@\"\n")})
 	var sums bytes.Buffer
 	for _, f := range files {
 		fmt.Fprintf(&sums, "%x  %s\n", sha256.Sum256(f.data), strings.TrimPrefix(f.name, "/"))
@@ -89,7 +101,7 @@ func runningFiles() (payload, error) {
 	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, maximum+1))
 	if err != nil || len(b) > maximum {
-		return nil, errors.New("cannot read this copy of Pilgrim")
+		return nil, errors.New("cannot read this copy of workstation-installer")
 	}
 	return workstationFiles(b)
 }
@@ -108,7 +120,8 @@ Maintainer: Trinity development <trial@example.invalid>
 Installed-Size: %d
 Depends: %s
 Description: Trinity GNU/Linux workstation trial for Trisquel Ecne
- Pilgrim, Gilead, system coordinator, MATE appearance and distribution identity.
+ workstation-installer, desktop-hub, desktop-terminal, system-console,
+ system-coordinator and MATE themes.
 `, workstation, version, kb, strings.Join(required, ", ")))
 }
 

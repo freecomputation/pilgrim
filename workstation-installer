@@ -1,5 +1,5 @@
 #!/bin/sh
-# Use the existing local build so both command names run identical bytes.
+# Run the local build without searching PATH.
 set -eu
 base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-exec "$base/build/pilgrim" "$@"
+exec "$base/build/workstation-installer" "$@"

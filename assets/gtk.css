@@ -1,86 +1,141 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 @import url("file:///usr/share/themes/Greybird/gtk-3.0/gtk.css");
 
-/* Vespers. Keep the desktop and document surfaces bright. */
-@define-color theme_selected_bg_color #175785;
+/* Keep Greybird's widget metrics and application-specific compatibility. */
+@define-color theme_selected_bg_color #086665;
 @define-color theme_selected_fg_color #ffffff;
-@define-color trinity_ink #0a1b31;
-@define-color trinity_brass #efc879;
+@define-color trinity_ink #0c2535;
+@define-color trinity_paper #f7faf8;
+@define-color trinity_teal #086665;
+@define-color trinity_gold #f6cd83;
+@define-color trinity_edge #a5b9b8;
+@define-color trinity_muted #425e68;
 
+/* A thin gold baseline identifies the panel even in a narrow layout. */
 .mate-panel-menu-bar, .gnome-panel-menu-bar, #PanelWidget,
 panel-toplevel.background, .mate-panel-menu-bar.background {
-  background-image: linear-gradient(to bottom, #294e70, #102e50 52%, #0b2038);
-  box-shadow: inset 0 1px #5483a6, inset 0 -2px #ad8044;
-  background-color: @trinity_ink;
-  color: #f1f7ff;
+  background: @trinity_ink;
+  color: #eff8f8;
+  box-shadow: inset 0 -2px @trinity_gold;
 }
-
-.mate-panel-menu-bar > menuitem, .mate-panel-menu-bar > menuitem label,
+.mate-panel-menu-bar > menuitem, .mate-panel-menu-bar > menuitem > label,
 #PanelApplet button, #PanelApplet button label, #PanelApplet > label,
 .mate-panel-applet > label, #clock-applet-button label {
-  color: #eff7ff;
-  text-shadow: 0 1px @trinity_ink;
-}
-
-#PanelApplet button, #clock-applet-button {
-  background-color: transparent;
-  background-image: none;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.mate-panel-menu-bar > menuitem:hover, #PanelApplet button:hover,
-#PanelApplet button:checked, #clock-applet-button:hover {
-  background-image: linear-gradient(to bottom, #346592, #164469);
-  box-shadow: inset 0 -2px @trinity_brass;
-}
-
-.mate-panel-menu-bar menu label, #PanelApplet menu label {
-  color: #152535;
-  text-shadow: none;
-}
-
-menu menuitem:hover, .mate-panel-menu-bar menu menuitem:hover label,
-#PanelApplet menu menuitem:hover label, selection, treeview.view:selected {
-  background-color: #175785;
-  color: white;
-}
-
-headerbar, .titlebar:not(headerbar) {
-  background-image: linear-gradient(to bottom, #305c84, #153654);
-  color: #f1f7ff;
-  text-shadow: 0 1px @trinity_ink;
-  box-shadow: inset 0 -1px @trinity_brass;
-}
-
-headerbar:backdrop, .titlebar:backdrop {
-  background-image: linear-gradient(to bottom, #50677f, #374f67);
-  color: #e3eaf4;
-}
-
-headerbar button.titlebutton {
-  color: #f1f7ff;
+  color: #eff8f8;
   text-shadow: none;
   -gtk-icon-shadow: none;
 }
-
-progressbar progress, scale highlight {
-  background-image: linear-gradient(to bottom, #4798b6, #1e668e);
-  border-color: #144268;
+#PanelApplet button, #clock-applet-button {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
-
-notebook > header > tabs > tab:checked {
-  box-shadow: inset 0 -2px #b37e32;
+.mate-panel-menu-bar > menuitem:hover, #PanelApplet button:hover,
+#clock-applet-button:hover { background: #204961; }
+#PanelApplet button:checked, #PanelApplet button:active {
+  background: #165051;
+  box-shadow: inset 0 -3px #8de3ce;
 }
-
-button.suggested-action {
-  background-image: linear-gradient(to bottom, #316e95, #174568);
+.mate-panel-menu-bar > menuitem:focus, #PanelApplet button:focus {
+  box-shadow: inset 0 0 0 2px @trinity_gold;
+}
+menu, .context-menu, popover.background {
+  background: @trinity_paper;
+  color: @trinity_ink;
+  border-color: @trinity_edge;
+}
+menu menuitem, menu menuitem label, .mate-panel-menu-bar menu label, #PanelApplet menu label {
+  color: @trinity_ink;
+  text-shadow: none;
+}
+menu menuitem:disabled, menu menuitem:disabled label,
+.mate-panel-menu-bar menu menuitem:disabled label { color: #6a787d; }
+menu menuitem:hover, menu menuitem:hover label,
+.mate-panel-menu-bar menu menuitem:hover label, #PanelApplet menu menuitem:hover label,
+selection, treeview.view:selected, iconview.view:selected {
+  background: @trinity_teal;
   color: white;
-  border-color: #173958;
-  text-shadow: 0 1px @trinity_ink;
+  text-shadow: none;
 }
 
-button.suggested-action:hover {
-  background-image: linear-gradient(to bottom, #4088ac, #1f577c);
-  box-shadow: inset 0 -2px @trinity_brass;
+/* Match client-side title bars to Marco. Keep window controls easy to see. */
+headerbar, .titlebar:not(headerbar) {
+  background-image: linear-gradient(to bottom, #143c4e, #102c3e);
+  color: #f3f9f7;
+  text-shadow: none;
+  box-shadow: inset 0 -2px @trinity_gold;
 }
+headerbar:backdrop, .titlebar:backdrop {
+  background: #425966;
+  color: #edf4f6;
+  box-shadow: inset 0 -1px #88a2aa;
+}
+headerbar .subtitle { color: #c5dfde; }
+headerbar button.titlebutton {
+  background: transparent;
+  border-color: transparent;
+  color: #f3f9f7;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  box-shadow: none;
+}
+headerbar button.titlebutton:hover { background: #225e6b; }
+headerbar button.titlebutton.close:hover { background: #983d34; }
+headerbar button.titlebutton:focus { box-shadow: inset 0 0 0 2px @trinity_gold; }
+toolbar, .primary-toolbar {
+  background: #edf3f0;
+  color: @trinity_ink;
+  border-color: @trinity_edge;
+}
+entry:not(:disabled) { border-color: #899f9f; }
+entry:focus, spinbutton:focus, combobox button:focus {
+  border-color: @trinity_teal;
+  box-shadow: inset 0 0 0 1px @trinity_teal;
+}
+entry.error:focus { border-color: #a32e28; box-shadow: inset 0 0 0 1px #a32e28; }
+headerbar entry:focus { border-color: @trinity_gold; }
+button.suggested-action, button.suggested-action:hover {
+  background: @trinity_teal;
+  color: white;
+  border-color: #034a4c;
+  text-shadow: none;
+}
+button.suggested-action:hover { background: #055354; }
+button.suggested-action:focus { box-shadow: inset 0 0 0 2px @trinity_gold; }
+button.suggested-action:disabled { background: #d7e1df; color: #53676b; }
+progressbar progress, scale highlight, switch:checked {
+  background: @trinity_teal;
+  border-color: #075053;
+  color: white;
+}
+scrollbar slider { background: #768d8f; border-color: transparent; }
+scrollbar slider:hover, scrollbar slider:active { background: @trinity_teal; }
+tooltip, tooltip.background { background: @trinity_ink; color: white; }
+tooltip label { color: white; text-shadow: none; }
+
+/* Caja navigation stays distinct from the document area. */
+.caja-navigation-window .sidebar, .caja-navigation-window .sidebar .view,
+placessidebar list, .sidebar list {
+  background: #e8f0ed;
+  color: @trinity_ink;
+}
+.caja-navigation-window .sidebar .view:selected, placessidebar row:selected,
+.sidebar list row:selected {
+  background: #c1e4df;
+  color: #082f38;
+  box-shadow: inset 3px 0 @trinity_teal;
+}
+.caja-navigation-window .path-bar button:checked {
+  color: #064747;
+  background: #d5ebe7;
+  border-color: #689996;
+}
+notebook > header { background: #e8efec; }
+notebook > header > tabs > tab { color: @trinity_muted; }
+notebook > header > tabs > tab:hover { background: #dce8e4; }
+notebook > header > tabs > tab:checked {
+  color: @trinity_ink;
+  background: @trinity_paper;
+  box-shadow: inset 0 -3px @trinity_teal;
+}
+notebook > header > tabs > tab:checked:focus { box-shadow: inset 0 -3px #a65b0e; }

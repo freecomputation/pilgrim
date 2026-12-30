@@ -28,16 +28,16 @@ func TestInitFromKit(t *testing.T) {
 		args            []string
 		guest, hardware bool
 	}{
-		{"/opt/trial/pilgrim", nil, true, false},
+		{"/opt/trial/workstation-installer", nil, true, false},
 		{kitProgram, nil, false, true},
 		{kitProgram, []string{"--plain"}, false, true},
 		{program, nil, false, false},
-		{"/tmp/pilgrim", nil, false, false},
-		{"/tmp/opt/trial/pilgrim", nil, false, false},
+		{"/tmp/workstation-installer", nil, false, false},
+		{"/tmp/opt/trial/workstation-installer", nil, false, false},
 		{kitProgram, []string{"--x200=false"}, false, false},
 		{kitProgram, []string{"--trial=false"}, false, false},
 		{kitProgram, []string{"--trial"}, true, false},
-		{"/opt/trial/pilgrim", []string{"--x200"}, false, true},
+		{"/opt/trial/workstation-installer", []string{"--x200"}, false, true},
 		{kitProgram, []string{"--trial", "--x200"}, true, true},
 	} {
 		flags := flag.NewFlagSet("init", flag.ContinueOnError)
@@ -264,7 +264,7 @@ func TestDesktopRefusals(t *testing.T) {
 }
 
 func TestCLIRefusesUnexpectedModes(t *testing.T) {
-	for _, args := range [][]string{{"init"}, {"init", "--trial=false"}, {"init", "--trial", "--yes"}, {"init", "--trial", "unexpected"}, {"preview", "--trial"}, {"preview", "--graphics", "invalid"}, {"apply"}, {"verify", "--trial"}} {
+	for _, args := range [][]string{{"init"}, {"init", "--trial=false"}, {"init", "--trial", "--yes"}, {"init", "--trial", "unexpected"}, {"preview", "--trial"}, {"preview", "--unknown"}, {"apply"}, {"verify", "--trial"}} {
 		if got := run(args); got != 2 {
 			t.Errorf("arguments %v returned %d", args, got)
 		}

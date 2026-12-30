@@ -6,7 +6,7 @@
     <author>Trinity contributors</author>
     <copyright>Trinity contributors</copyright>
     <date>2026</date>
-    <description>Vespers. Blue enamel with a brass rule and etched window controls.</description>
+    <description>Compact window frames with a gold focus line.</description>
   </info>
 
   <frame_geometry name="bezel" title_scale="medium">
@@ -19,7 +19,7 @@
     <distance name="button_height" value="21"/>
     <distance name="title_vertical_pad" value="4"/>
     <border name="title_border" left="5" right="5" top="2" bottom="2"/>
-    <border name="button_border" left="1" right="1" top="3" bottom="4"/>
+    <border name="button_border" left="2" right="2" top="3" bottom="4"/>
   </frame_geometry>
   <frame_geometry name="wide" parent="bezel">
     <distance name="left_width" value="0"/>
@@ -36,69 +36,69 @@
 
   <draw_ops name="active">
     <gradient x="0" y="0" width="width" height="height" type="vertical">
-      <color value="#436f97"/>
-      <color value="#24496d"/>
-      <color value="#133356"/>
-      <color value="#092445"/>
+      <color value="#225166"/>
+      <color value="#174052"/>
+      <color value="#133649"/>
+      <color value="#102c3e"/>
     </gradient>
-    <line color="#92c4e3" x1="1" y1="1" x2="width-2" y2="1"/>
-    <line color="#091a2e" x1="0" y1="height-3" x2="width" y2="height-3"/>
-    <line color="#ecc681" x1="0" y1="height-2" x2="width" y2="height-2"/>
-    <line color="#8d6328" x1="0" y1="height-1" x2="width" y2="height-1"/>
+    <line color="#48788a" x1="1" y1="1" x2="width-2" y2="1"/>
+    <line color="#0a2231" x1="0" y1="height-3" x2="width" y2="height-3"/>
+    <line color="#f6cd83" x1="0" y1="height-2" x2="width" y2="height-2"/>
+    <line color="#956c32" x1="0" y1="height-1" x2="width" y2="height-1"/>
   </draw_ops>
   <draw_ops name="inactive">
     <gradient x="0" y="0" width="width" height="height" type="vertical">
-      <color value="#607991"/>
-      <color value="#3b546d"/>
-      <color value="#384a5f"/>
+      <color value="#526d78"/>
+      <color value="#465e69"/>
+      <color value="#425966"/>
     </gradient>
-    <line color="#8ba7bf" x1="1" y1="1" x2="width-2" y2="1"/>
-    <line color="#223647" x1="0" y1="height-1" x2="width" y2="height-1"/>
+    <line color="#8099a1" x1="1" y1="1" x2="width-2" y2="1"/>
+    <line color="#243c47" x1="0" y1="height-1" x2="width" y2="height-1"/>
   </draw_ops>
   <draw_ops name="letterpress">
-    <title x="1" y="(height-title_height)/2+1" color="#081930"/>
-    <title x="1" y="(height-title_height)/2" color="#fff6da"/>
+    <title x="1" y="(height-title_height)/2+1" color="#071f2c"/>
+    <title x="1" y="(height-title_height)/2" color="#f3f9f7"/>
   </draw_ops>
   <draw_ops name="quiet">
-    <title x="1" y="(height-title_height)/2" color="#e4edf5"/>
+    <title x="1" y="(height-title_height)/2" color="#edf4f6"/>
   </draw_ops>
   <draw_ops name="panel">
-    <rectangle color="#163757" x="0" y="0" width="width" height="height" filled="true"/>
+    <rectangle color="#113648" x="0" y="0" width="width" height="height" filled="true"/>
   </draw_ops>
   <draw_ops name="keyline">
-    <rectangle color="#071c31" x="0" y="0" width="width-1" height="height-1" filled="false"/>
+    <rectangle color="#051e2b" x="0" y="0" width="width-1" height="height-1" filled="false"/>
   </draw_ops>
   <draw_ops name="key">
-    <rectangle color="#0b2139" x="0" y="0" width="width-1" height="height-1" filled="false"/>
-    <line color="#6592b8" x1="1" y1="1" x2="width-2" y2="1"/>
-    <line color="#345d80" x1="1" y1="2" x2="1" y2="height-2"/>
+    <rectangle color="#092434" x="0" y="0" width="width-1" height="height-1" filled="false"/>
+    <line color="#416e80" x1="1" y1="1" x2="width-2" y2="1"/>
+    <line color="#255061" x1="1" y1="2" x2="1" y2="height-2"/>
   </draw_ops>
   <draw_ops name="hover">
-    <rectangle color="#39769b" x="0" y="0" width="width" height="height" filled="true"/>
-    <rectangle color="#ffdb86" x="0" y="0" width="width-1" height="height-1" filled="false"/>
+    <rectangle color="#216267" x="0" y="0" width="width" height="height" filled="true"/>
+    <rectangle color="#f6cd83" x="0" y="0" width="width-1" height="height-1" filled="false"/>
   </draw_ops>
   <draw_ops name="pressed">
-    <rectangle color="#081c35" x="0" y="0" width="width" height="height" filled="true"/>
-    <line color="#bd8b4a" x1="0" y1="height-1" x2="width" y2="height-1"/>
+    <rectangle color="#092436" x="0" y="0" width="width" height="height" filled="true"/>
+    <line color="#b38a51" x1="0" y1="height-1" x2="width" y2="height-1"/>
   </draw_ops>
   <draw_ops name="application">
     <icon x="(width-16)/2" y="(height-16)/2" width="16" height="16"/>
   </draw_ops>
   <draw_ops name="close-symbol">
-    <line color="#ffe3ab" x1="7" y1="6" x2="15" y2="14" width="2"/>
-    <line color="#ffe3ab" x1="7" y1="14" x2="15" y2="6" width="2"/>
+    <line color="#ffd79d" x1="7" y1="6" x2="15" y2="14" width="2"/>
+    <line color="#ffd79d" x1="7" y1="14" x2="15" y2="6" width="2"/>
   </draw_ops>
   <draw_ops name="minimize-symbol">
-    <rectangle color="#d9f0ff" x="6" y="13" width="11" height="2" filled="true"/>
+    <rectangle color="#d9f5ec" x="6" y="13" width="11" height="2" filled="true"/>
   </draw_ops>
   <draw_ops name="maximize-symbol">
-    <rectangle color="#d9f0ff" x="6" y="6" width="10" height="8" filled="false"/>
-    <line color="#d9f0ff" x1="6" y1="7" x2="16" y2="7"/>
+    <rectangle color="#d9f5ec" x="6" y="6" width="10" height="8" filled="false"/>
+    <line color="#d9f5ec" x1="6" y1="7" x2="16" y2="7"/>
   </draw_ops>
   <draw_ops name="restore-symbol">
-    <rectangle color="#d9f0ff" x="8" y="5" width="9" height="7" filled="false"/>
-    <rectangle color="#163757" x="5" y="8" width="10" height="8" filled="true"/>
-    <rectangle color="#d9f0ff" x="5" y="8" width="9" height="7" filled="false"/>
+    <rectangle color="#d9f5ec" x="8" y="5" width="9" height="7" filled="false"/>
+    <rectangle color="#113648" x="5" y="8" width="10" height="8" filled="true"/>
+    <rectangle color="#d9f5ec" x="5" y="8" width="9" height="7" filled="false"/>
   </draw_ops>
   <draw_ops name="close-normal">
     <include name="key"/>

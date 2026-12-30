@@ -159,7 +159,7 @@ func TestUnsignedCandidate(t *testing.T) {
 	if err != nil || second == first {
 		t.Fatal("staging collision", err)
 	}
-	expected := []string{"RECOVERY.md", "SHA256SUMS", "pilgrim", "trinity-workstation.deb"}
+	expected := []string{"RECOVERY.md", "SHA256SUMS", "trinity-workstation.deb", "workstation-installer"}
 	entries, err := os.ReadDir(first)
 	if err != nil || len(entries) != len(expected) {
 		t.Fatal("unexpected candidate artifacts", err)
@@ -181,7 +181,7 @@ func TestUnsignedCandidate(t *testing.T) {
 		data[name] = a
 	}
 	deb := data["trinity-workstation.deb"]
-	if !bytes.Equal(data["SHA256SUMS"], releaseSums(data["pilgrim"], deb)) || !bytes.Equal(data["RECOVERY.md"], recoveryGuide) {
+	if !bytes.Equal(data["SHA256SUMS"], releaseSums(data["workstation-installer"], deb)) || !bytes.Equal(data["RECOVERY.md"], recoveryGuide) {
 		t.Fatal("release contents differ")
 	}
 	if err := files.matchesRelease(sha256.Sum256(deb)); err != nil {

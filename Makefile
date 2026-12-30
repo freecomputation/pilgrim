@@ -11,6 +11,6 @@ check:
 	$(GO) test -trimpath -buildvcs=false ./...
 	$(GO) vet -buildvcs=false ./...
 build:
-	$(GO) build -trimpath -buildvcs=false -ldflags="-s -w" -o build/pilgrim .
+	$(GO) build -trimpath -buildvcs=false -ldflags="-s -w" -o build/workstation-installer .
 candidate: check build
-	./build/pilgrim candidate --x200
+	./build/workstation-installer candidate --x200

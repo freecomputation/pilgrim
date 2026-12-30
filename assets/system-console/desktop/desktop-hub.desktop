@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=desktop-hub
+GenericName=Trinity workspace launcher
+Comment=Find applications and combine tasks into one workspace
+Exec=/usr/bin/desktop-hub
+TryExec=/usr/bin/desktop-hub
+Icon=desktop-hub
+Terminal=false
+Categories=Utility;
+Keywords=Trinity;workspace;tasks;launcher;search;
+StartupNotify=true

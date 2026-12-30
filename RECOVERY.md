@@ -20,17 +20,17 @@ personal files, passphrases, desktop settings or machine-specific trust records.
    still works. Record the tested restore steps and exact release digest
    offline. Keep the backup disconnected during conversion.
 4. Have the maintainer verify the release and recovery record for that
-   digest. If any check is missing, stop here. Pilgrim cannot establish
+   digest. If any check is missing, stop here. workstation-installer cannot establish
    from the running OS that a physical backup is recoverable.
 
 ## If interrupted
 
 Stop on a signature failure, unexpected diversion, changed files, partial
 package, unreadable setting or failed audit. Do not reboot automatically,
-force package work, reset Noqed references or change boot policy. Keep the
+force package work, reset security-guardian references or change boot policy. Keep the
 working local console. Save new work separately before restoring a backup.
 
-Use the original authenticated Pilgrim to inspect the plan. A registered
+Use the original authenticated workstation-installer to inspect the plan. A registered
 Trinity diversion with the original vendor link still present can resume
 after review. A complete matching installation can finish its three MATE
 settings. Do not retry an unknown state. Package removal alone can leave
@@ -44,8 +44,8 @@ Restore the matched system, boot, package database and home state together.
 Use the previous known-good Trisquel boot and sign in locally. Check the
 original desktop and wallpaper, the development files and a sample backup
 checksum. Verify the original identity link, package audit, networking,
-AppArmor and Noqed state against the pre-conversion records. Investigate
+AppArmor and security-guardian state against the pre-conversion records. Investigate
 differences without enrolling again or replacing trusted references.
 
 If recovery is uncertain, keep the backup intact and seek operator review.
-Pilgrim has no disk restore, repartition, firmware, or boot selection command.
+workstation-installer has no disk restore, repartition, firmware, or boot selection command.

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=workstation-installer
+GenericName=System verification
+Comment=Check Trinity GNU/Linux and review this workstation
+Icon=trinity
+Exec=/usr/bin/workstation-installer welcome
+TryExec=/usr/bin/workstation-installer
+Terminal=true
+Categories=System;
+Keywords=workstation-installer;Trinity;check;verify;

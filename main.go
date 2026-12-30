@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial2+x200.4"
+const version = "0.1~trial2+x200.5"
 
 func run(args []string) int {
 	action := "plan"
@@ -15,13 +15,11 @@ func run(args []string) int {
 		action = args[0]
 		args = args[1:]
 	}
-	opts := flag.NewFlagSet("pilgrim", flag.ContinueOnError)
+	opts := flag.NewFlagSet("workstation-installer", flag.ContinueOnError)
 	testGuest := opts.Bool("trial", false, "allow init only in a disposable QEMU guest")
 	hardware := opts.Bool("x200", false, "check the physical X200 or use its approved release")
-	plain := opts.Bool("plain", false, "plain text, no terminal control sequences")
-	still := opts.Bool("still", false, "color without motion")
-	details := opts.Bool("details", false, "show technical drawings and readings during preview or init")
-	graphics := opts.String("graphics", "auto", "film renderer (auto, cells or kitty)")
+	opts.Bool("plain", false, "use the default plain text output")
+	details := opts.Bool("details", false, "include package digests and control details during preview or init")
 	opts.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage  workstation-installer plan [--x200] [options]\n       workstation-installer [preview|verify|welcome|version] [options]\n       workstation-installer init [--trial | --x200] [options]\n       workstation-installer candidate --x200")
 		fmt.Fprintln(os.Stderr, "A prepared kit selects its target. Other builds need --trial or --x200.")
@@ -38,12 +36,11 @@ func run(args []string) int {
 			*testGuest, *hardware = initTarget(opts, path, *testGuest, *hardware)
 		}
 	}
-	if opts.NArg() != 0 || !validTarget(action, *testGuest, *hardware) || (*details && action != "init" && action != "preview") || (*graphics != "auto" && *graphics != "cells" && *graphics != "kitty") {
+	if opts.NArg() != 0 || !validTarget(action, *testGuest, *hardware) || (*details && action != "init" && action != "preview") {
 		opts.Usage()
 		return 2
 	}
-	t := terminal(*plain, *still)
-	t.details = *details
+	t := &term{out: os.Stdout, details: *details}
 	switch action {
 	case "candidate":
 		if os.Getuid() == 0 || os.Getuid() != os.Geteuid() {
@@ -64,9 +61,9 @@ func run(args []string) int {
 		fmt.Println("For offline review only. No signing, installation or system changes.")
 	case "init":
 		if *hardware {
-			return x200(t, *graphics, true)
+			return x200(t, true)
 		}
-		if err := trial(t, *graphics); err != nil {
+		if err := trial(t); err != nil {
 			t.say(hold, "Trial", err.Error())
 			return 1
 		}
@@ -76,28 +73,21 @@ func run(args []string) int {
 			return 1
 		}
 	case "welcome":
-		if err := workbench(t); err != nil {
+		if err := welcome(t); err != nil {
 			return 1
 		}
 	case "version":
-		fmt.Println("Trinity GNU/Linux  /  Pilgrim " + version)
+		fmt.Println("Trinity GNU/Linux  /  workstation-installer " + version)
 	case "preview":
-		hadMotion := t.motion
-		if err := t.film(true, *graphics); err != nil {
-			fmt.Fprintln(os.Stderr, "Cannot draw the film on this terminal.")
+		if err := t.preview(); err != nil {
 			return 1
 		}
-		t.motion = false
-		if !hadMotion && t.rich {
-			t.rehearsalNotes()
-		}
-		t.preview()
 	case "plan":
 		guest := trialGuest()
 		if *hardware || (!guest && readSmall("/sys/class/dmi/id/product_version") == x200Model) {
-			return x200(t, *graphics, false)
+			return x200(t, false)
 		}
-		fmt.Println("PILGRIM  /  TRINITY GNU/Linux  /  IN-PLACE READINESS")
+		fmt.Println("workstation-installer  /  TRINITY GNU/Linux  /  IN-PLACE READINESS")
 		r, _ := readiness(guest)
 		if !guest {
 			r = append(r, finding{hold, "Init", "Only the physical X200 and disposable QEMU or KVM guests are supported."})
@@ -127,7 +117,7 @@ func initTarget(opts *flag.FlagSet, path string, guest, hardware bool) (bool, bo
 	if explicit {
 		return guest, hardware
 	}
-	return path == "/opt/trial/pilgrim", path == kitProgram
+	return path == "/opt/trial/workstation-installer", path == kitProgram
 }
 
 func validTarget(action string, guest, hardware bool) bool {

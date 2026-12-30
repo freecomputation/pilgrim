@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#desktop-hub { color: #132e3a; background: #f5f7f4; }
+#desktop-hub .mast {
+  background-image: linear-gradient(115deg, #091f32, #125068);
+  padding: 22px 26px;
+}
+#desktop-hub .eyebrow { font-size: 9pt; letter-spacing: 2px; color: #ffd996; font-weight: bold; }
+#desktop-hub .headline { color: #f1f8f6; font-size: 21pt; margin-bottom: 5px; }
+#desktop-hub entry {
+  background: #f6faf8; color: #0a273a; font-size: 12pt;
+  border: 2px solid #a9c9cb; border-radius: 7px; padding: 8px 10px;
+}
+#desktop-hub entry:focus { border-color: #f3c178; box-shadow: none; }
+#desktop-hub list { background: #f8faf8; }
+#desktop-hub row { padding: 2px 8px; border-left: 4px solid transparent; color: #122f3d; }
+#desktop-hub row:hover { background: #e9f3f1; }
+#desktop-hub row:selected { background: #d8edeb; color: #082b39; border-left-color: #087873; }
+#desktop-hub .task { font-weight: bold; font-size: 12pt; color: #102f3d; }
+#desktop-hub .subtitle { color: #37566a; font-size: 10pt; }
+#desktop-hub .hint { color: #065b5e; font-weight: bold; }
+#desktop-hub .receipt { color: #314e5f; background: #e7efee; padding: 10px 24px; }
