@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Trinity Workbench
+GenericName=System verification
+Comment=Check Trinity GNU/Linux and review this workstation
+Icon=trinity
+Exec=/usr/bin/pilgrim welcome
+TryExec=/usr/bin/pilgrim
+Terminal=true
+Categories=System;
+Keywords=Pilgrim;Trinity;check;verify;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Trinity
+Comment=Vespers brass and midnight blue for MATE
+
+[X-GNOME-Metatheme]
+GtkTheme=Trinity
+MetacityTheme=Trinity
+IconTheme=Trinity
+CursorTheme=mate

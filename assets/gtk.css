@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+@import url("file:///usr/share/themes/Greybird/gtk-3.0/gtk.css");
+
+/* Vespers. Keep the desktop and document surfaces bright. */
+@define-color theme_selected_bg_color #175785;
+@define-color theme_selected_fg_color #ffffff;
+@define-color trinity_ink #0a1b31;
+@define-color trinity_brass #efc879;
+
+.mate-panel-menu-bar, .gnome-panel-menu-bar, #PanelWidget,
+panel-toplevel.background, .mate-panel-menu-bar.background {
+  background-image: linear-gradient(to bottom, #294e70, #102e50 52%, #0b2038);
+  box-shadow: inset 0 1px #5483a6, inset 0 -2px #ad8044;
+  background-color: @trinity_ink;
+  color: #f1f7ff;
+}
+
+.mate-panel-menu-bar > menuitem, .mate-panel-menu-bar > menuitem label,
+#PanelApplet button, #PanelApplet button label, #PanelApplet > label,
+.mate-panel-applet > label, #clock-applet-button label {
+  color: #eff7ff;
+  text-shadow: 0 1px @trinity_ink;
+}
+
+#PanelApplet button, #clock-applet-button {
+  background-color: transparent;
+  background-image: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.mate-panel-menu-bar > menuitem:hover, #PanelApplet button:hover,
+#PanelApplet button:checked, #clock-applet-button:hover {
+  background-image: linear-gradient(to bottom, #346592, #164469);
+  box-shadow: inset 0 -2px @trinity_brass;
+}
+
+.mate-panel-menu-bar menu label, #PanelApplet menu label {
+  color: #152535;
+  text-shadow: none;
+}
+
+menu menuitem:hover, .mate-panel-menu-bar menu menuitem:hover label,
+#PanelApplet menu menuitem:hover label, selection, treeview.view:selected {
+  background-color: #175785;
+  color: white;
+}
+
+headerbar, .titlebar:not(headerbar) {
+  background-image: linear-gradient(to bottom, #305c84, #153654);
+  color: #f1f7ff;
+  text-shadow: 0 1px @trinity_ink;
+  box-shadow: inset 0 -1px @trinity_brass;
+}
+
+headerbar:backdrop, .titlebar:backdrop {
+  background-image: linear-gradient(to bottom, #50677f, #374f67);
+  color: #e3eaf4;
+}
+
+headerbar button.titlebutton {
+  color: #f1f7ff;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+progressbar progress, scale highlight {
+  background-image: linear-gradient(to bottom, #4798b6, #1e668e);
+  border-color: #144268;
+}
+
+notebook > header > tabs > tab:checked {
+  box-shadow: inset 0 -2px #b37e32;
+}
+
+button.suggested-action {
+  background-image: linear-gradient(to bottom, #316e95, #174568);
+  color: white;
+  border-color: #173958;
+  text-shadow: 0 1px @trinity_ink;
+}
+
+button.suggested-action:hover {
+  background-image: linear-gradient(to bottom, #4088ac, #1f577c);
+  box-shadow: inset 0 -2px @trinity_brass;
+}
