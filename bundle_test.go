@@ -82,6 +82,7 @@ func TestPayloadAllowlist(t *testing.T) {
 		"/etc/xdg/autostart/desktop-session.desktop",
 		"/usr/lib/trinity/desktop-hub/desktop_profile.py",
 		"/usr/lib/trinity/desktop-terminal/desktop.bash",
+		"/usr/lib/trinity/desktop-terminal/landscape.py",
 		"/usr/share/trinity-workstation/files.sha256",
 	}
 	if len(files) != len(allowed) {

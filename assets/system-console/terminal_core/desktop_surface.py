@@ -14,18 +14,20 @@ gi.require_version('GdkPixbuf', '2.0')
 gi.require_version('Vte', '2.91')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, Vte
 
+from landscape import landscape
+from shell_workspace import launcher_items, panel_states
 from shell_workspace import Activity, INTERVAL, SAMPLES, SLOTS, THEMES, Readings, Sessions, desktop_theme, tick_marks
 
 STYLE = Path(__file__).with_name('surface.css')
 APP_ID = 'org.freecomputation.Trinity.DesktopTerminal'
 PCRE2_MULTILINE = 0x00000400
-PAPER = {'black': '#10161d', 'white': '#edf1f3', 'blue': '#0d1c30'}
-INK = {'black': '#d2dce5', 'white': '#21313d', 'blue': '#d7e4ef'}
-MUTED = {'black': '#9eb1be', 'white': '#475c6b', 'blue': '#a8bdd1'}
-ACCENT = {'black': '#88bcdb', 'white': '#1b6088', 'blue': '#91c9ee'}
-MINT = {'black': '#87d2b8', 'white': '#22654c', 'blue': '#83d9c5'}
-AMBER = {'black': '#e2bd8e', 'white': '#854d19', 'blue': '#ebc493'}
-SELECT = {'black': '#233e52', 'white': '#c4dce9', 'blue': '#204464'}
+PAPER = {'black': '#10171e', 'white': '#f0f4f4', 'blue': '#111526'}
+INK = {'black': '#d9e6e9', 'white': '#203147', 'blue': '#e0e4fa'}
+MUTED = {'black': '#a4bac3', 'white': '#3e5566', 'blue': '#aeb8da'}
+ACCENT = {'black': '#86dfcb', 'white': '#1a5b80', 'blue': '#a0c9ff'}
+MINT = {'black': '#8ed8cd', 'white': '#22654c', 'blue': '#8aebcf'}
+AMBER = {'black': '#e5bd83', 'white': '#854d19', 'blue': '#ffb496'}
+SELECT = {'black': '#234956', 'white': '#bedae7', 'blue': '#32446d'}
 
 
 def check_style():
@@ -50,6 +52,15 @@ def label(text='', style=None, flexible=False):
         item.set_ellipsize(Pango.EllipsizeMode.END)
         item.set_width_chars(1)
     return item
+
+
+def hot_label(text, style, callback, *args):
+    target = Gtk.EventBox()
+    target.set_visible_window(False)
+    target.set_above_child(True)
+    target.add(label(text, style))
+    target.connect('button-press-event', callback, *args)
+    return target
 
 
 def column(gap=0):
@@ -111,15 +122,6 @@ def metrics(readings):
     return ('%5.1f %%' % cpu if cpu is not None else '--',
             '%.2f / %.2f GiB' % (memory[0] / 1024, memory[1] / 1024) if memory else '--',
             '%3d %%' % battery if battery is not None else '--')
-
-
-def mark():
-    # freecomputation.org/mark.svg, constructed on its original 48-unit grid.
-    return ('<g transform="translate(96 96) scale(4)" fill="none" stroke-width=".25">'
-            '<circle r="21"/><ellipse rx="9" ry="21" transform="rotate(40)"/>'
-            '<ellipse rx="9" ry="21" transform="rotate(-40)"/>'
-            '<path d="M-24 0h6M18 0h6M0 -24v6M0 18v6"/>'
-            '<circle r="1.5"/></g>')
 
 
 def rule(width, cell, active):
@@ -227,6 +229,12 @@ class Surface:
         self.readings = Readings()
         self.activity = Activity()
         self.timeline = True
+        self.telemetry = False
+        self.art_key = None
+        self.panel_icons = []
+        self.panel_cache = None
+        self.sky_time = None
+        self.system = os.uname()
         self.last_sample = None
         self.obscured = False
         self.battery = None
@@ -258,25 +266,54 @@ class Surface:
             self.screen, check_style(), Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.monitors = self.screen.connect('monitors-changed', self.fit)
 
-        self.frame = column(12)
-        self.window.add(self.frame)
-        top = self.top = row(20)
-        top.pack_start(label('freecomputation', 'accent'), False, False, 0)
-        system = os.uname()
-        self.identity = label('trinity    %s    %s' % (system.machine, system.release),
-                              'dim', flexible=True)
+        self.overlay = Gtk.Overlay()
+        self.window.add(self.overlay)
+        self.ground = Gtk.EventBox()
+        self.ground.set_visible_window(False)
+        self.ground.add(Gtk.Box())
+        self.ground.set_can_focus(True)
+        self.ground.connect('button-press-event', self.press)
+        self.overlay.add(self.ground)
+        self.backdrop = Gtk.Image()
+        self.backdrop.set_halign(Gtk.Align.START)
+        self.backdrop.set_valign(Gtk.Align.START)
+        self.overlay.add_overlay(self.backdrop)
+        self.overlay.set_overlay_pass_through(self.backdrop, True)
+        self.frame = column(8)
+        self.overlay.add_overlay(self.frame)
+        self.center = row(18)
+        self.frame.pack_start(self.center, True, True, 0)
+        self.shell = field_label(column(0), 'console')
+        self.center.pack_start(self.shell, True, True, 0)
+        top = self.top = field_label(row(16), 'head')
+        self.shell.pack_start(top, False, False, 0)
+        self.launch_key = hot_label('trinity    /', 'brand', self.launch_press)
+        top.pack_start(self.launch_key, False, False, 0)
+        self.slots = []
+        for i in range(SLOTS):
+            key = hot_label('%02d' % (i + 1), 'tab', self.channel_press, i)
+            top.pack_start(key, False, False, 0)
+            self.slots.append(key.get_child())
+        self.identity = label('', 'dim', flexible=True)
         top.pack_start(self.identity, True, True, 0)
-        self.meters = label()
-        top.pack_end(self.meters, False, False, 0)
-        self.frame.pack_start(top, False, False, 0)
+        self.launch_hint = hot_label('ctrl+shift+p   launch', 'dim', self.launch_press)
+        top.pack_end(self.launch_hint, False, False, 0)
+
         self.desk = Gtk.Stack()
         self.desk.set_transition_type(Gtk.StackTransitionType.NONE)
         self.desk.set_homogeneous(False)
-        self.center = row(18)
-        self.frame.pack_start(self.center, True, True, 0)
-        self.center.pack_start(self.desk, True, True, 0)
-        self.instrument = field_label(column(8), 'instrument')
-        self.center.pack_end(self.instrument, False, False, 0)
+        self.shell.pack_start(self.desk, True, True, 0)
+        self.aside = column()
+        self.center.pack_end(self.aside, False, False, 0)
+        self.sky = column(3)
+        self.aside.pack_start(self.sky, True, True, 0)
+        self.large_time = label('', 'sky-clock')
+        self.day = label('', 'day')
+        for item in (self.large_time, self.day):
+            item.set_xalign(0.5)
+            self.sky.pack_start(item, False, False, 0)
+        self.instrument = field_label(column(5), 'instrument')
+        self.aside.pack_start(self.instrument, True, True, 0)
         self.instrument.set_size_request(236, -1)
         self.local_time = label('', 'clock')
         self.date = label('', 'dim')
@@ -296,7 +333,7 @@ class Surface:
             self.values.append(value)
         self.channels = []
         self.foreground = [None] * SLOTS
-        self.instrument.pack_start(label('sessions', 'dim'), False, False, 8)
+        self.instrument.pack_start(label('sessions', 'dim'), False, False, 6)
         for index in range(SLOTS):
             target = Gtk.EventBox()
             target.set_visible_window(False)
@@ -315,31 +352,41 @@ class Surface:
         self.idle.set_above_child(True)
         self.idle.connect('button-press-event', self.press)
         self.idle.set_can_focus(True)
-        paper = column()
-        self.idle.add(paper)
-        self.scale = Strip(9, lambda w: (INK[self.theme], rule(w, 0, False)))
-        paper.pack_start(self.scale.box, False, False, 0)
-        self.seal = Gtk.Image()
-        self.seal.set_opacity(0.36)
-        paper.pack_start(self.seal, True, True, 0)
-        self.chart = Strip(64, lambda w: (INK[self.theme], plot(
-            w, self.readings.history, self.activity.history, self.state.current, self.theme)))
-        self.frame.pack_start(self.chart.box, False, False, 0)
+        self.idle.add(label('click to reconnect', 'dim'))
         self.desk.add_named(self.idle, 'paper')
         self.work = row(24)
         self.work.set_homogeneous(True)
         self.desk.add_named(self.work, 'work')
+        self.chart = Strip(64, lambda w: (INK[self.theme], plot(
+            w, self.readings.history, self.activity.history, self.state.current, self.theme)))
+        self.instrument.pack_end(self.chart.box, False, False, 0)
+        self.drawer = field_label(column(9), 'drawer')
+        self.aside.pack_start(self.drawer, True, True, 0)
+        self.query = Gtk.Entry()
+        self.query.set_has_frame(False)
+        self.query.set_max_length(96)
+        self.query.set_width_chars(8)
+        self.query.set_placeholder_text('app or action')
+        self.query.connect('changed', self.populate)
+        self.query.connect('activate', self.launch_selected)
+        self.drawer.pack_start(label('launch', 'brand'), False, False, 0)
+        self.drawer.pack_start(self.query, False, False, 0)
+        self.picks = Gtk.ListBox()
+        self.picks.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.picks.set_activate_on_single_click(True)
+        self.picks.connect('row-activated', self.launch_selected)
+        self.drawer.pack_start(self.picks, True, True, 0)
+        self.result = label('↑ ↓   enter   esc', 'dim', flexible=True)
+        self.drawer.pack_end(self.result, False, False, 0)
+        self.applications = {}
 
-        foot = self.footer = row(18)
-        self.slots = []
-        for i in range(SLOTS):
-            item = label()
-            self.slots.append(item)
-            foot.pack_start(item, False, False, 0)
+        foot = self.footer = field_label(row(12), 'foot')
         self.status = label('', 'dim', flexible=True)
         foot.pack_start(self.status, True, True, 0)
         self.hint = label('', 'dim')
         foot.pack_end(self.hint, False, False, 0)
+        self.meters = label('', 'dim')
+        foot.pack_end(self.meters, False, False, 0)
         self.find = Gtk.Entry()
         self.find.set_no_show_all(True)
         self.find.set_has_frame(False)
@@ -348,7 +395,10 @@ class Surface:
         self.find.set_placeholder_text('find in scrollback')
         self.find.connect('changed', self.query_changed)
         foot.pack_start(self.find, True, True, 0)
-        self.frame.pack_end(foot, False, False, 0)
+        self.shell.pack_end(foot, False, False, 0)
+        self.rest = hot_label('trinity    /    click to resume', 'return', self.press)
+        self.rest.set_halign(Gtk.Align.START)
+        self.frame.pack_end(self.rest, False, False, 0)
         self.window.connect('notify::is-active', self.focus)
         self.settings = Gtk.Settings.get_default()
         self.appearance = None if preview else self.settings.connect(
@@ -360,6 +410,195 @@ class Surface:
         self.window.show_all()
         self.sync()
 
+    def enable_panel(self, enabled):
+        """Use MATE's XEmbed notification area. Never replace, move or fake the system tray."""
+        if not enabled:
+            for icon in self.panel_icons:
+                icon.set_visible(False)
+            self.panel_icons.clear()
+            self.panel_cache = None
+            return
+        if self.panel_icons or not hasattr(Gtk, 'StatusIcon'):
+            return
+        for n in range(SLOTS):
+            icon = Gtk.StatusIcon()
+            icon.set_visible(False)
+            icon.set_name('trinity-shell-%02d' % (n + 1))
+            icon.set_title('Trinity shell %02d' % (n + 1))
+            icon.connect('activate', self.panel_select, n)
+            self.panel_icons.append(icon)
+        self.update_panel()
+
+    def update_panel(self):
+        if not self.panel_icons:
+            return
+        phases = panel_states(self.state, self.activity.unseen)
+        stamp = (self.theme, phases)
+        if stamp == self.panel_cache:
+            return
+        for n, (icon, phase) in enumerate(zip(self.panel_icons, phases)):
+            if self.panel_cache and self.panel_cache[0] == self.theme and self.panel_cache[1][n] == phase:
+                continue
+            ink = {'free': MUTED, 'open': MINT, 'selected': ACCENT, 'unseen': AMBER}[phase][self.theme]
+            slot = '%02d' % (n + 1)
+            filled = phase in ('selected', 'unseen')
+            fg, bg = (PAPER[self.theme], ink) if filled else (ink, PAPER[self.theme])
+            shape = ('<rect x="0" y="1" width="24" height="22" fill="%s" stroke="none"/>'
+                     '<text x="12" y="17" fill="%s" font-size="15" font-family="monospace" '
+                     'font-weight="bold" text-anchor="middle" stroke="none">%s</text>'
+                     % (bg, fg, slot))
+            if phase == 'open':
+                shape += '<path d="M3 21h18" stroke-width="2"/>'
+            if phase == 'unseen':
+                shape += '<circle cx="21" cy="4" r="1" stroke="%s"/>' % fg
+            try:
+                icon.set_from_pixbuf(vector(24, 24, ink, shape))
+            except GLib.Error:
+                self.enable_panel(False)
+                return
+            action = {'free': 'start bash', 'open': 'resume bash',
+                      'unseen': 'unseen output', 'selected': 'current shell'}[phase]
+            icon.set_tooltip_text('Trinity  /  %s    %s' % (slot, action))
+            icon.set_visible(True)
+        self.panel_cache = stamp
+
+    def panel_select(self, _icon, number):
+        if not self.preview:
+            try:
+                gi.require_version('Wnck', '3.0')
+                from gi.repository import Wnck
+                screen = Wnck.Screen.get_default()
+                if screen is not None and not screen.get_showing_desktop():
+                    screen.toggle_showing_desktop(True)
+            except (ImportError, ValueError):
+                pass
+        self.engage(number)
+
+    def launch_press(self, _widget, event):
+        if event.button == 1:
+            self.toggle_launcher()
+            return True
+        return False
+
+    def toggle_launcher(self):
+        state = self.state
+        if state.finding or not state.active:
+            return
+        state.launching = not state.launching
+        self.note = ''
+        if state.launching:
+            self.applications = {app.get_id(): app for app in Gio.AppInfo.get_all()
+                                 if app.get_id() and app.should_show()}
+            self.populate()
+        self.sync()
+
+    def populate(self, *_):
+        if not self.state.launching:
+            return
+        actions = [('branch', 'Branch here'), ('files', 'Files here'),
+                   ('split', 'Split / join'), ('theme', 'Change palette'),
+                   ('gauge', 'Live instruments'), ('focus', 'Plain terminal')]
+        actions += [('slot%d' % n, 'Shell %02d' % (n + 1)) for n in range(SLOTS)]
+        apps = sorted([(key, ' '.join(app.get_display_name().split())[:96])
+                       for key, app in self.applications.items()], key=lambda item: item[1].lower())
+        for old in tuple(self.picks.get_children()):
+            self.picks.remove(old)
+        limit = max(1, min(12, (self.height - 290) // 38))
+        for kind, key, name in launcher_items(self.query.get_text(), actions, apps, limit):
+            item = Gtk.ListBoxRow()
+            item.choice = (kind, key)
+            line = row(6)
+            line.pack_start(label(name, None, flexible=True), True, True, 0)
+            line.pack_end(label('app' if kind else '›', 'dim'), False, False, 0)
+            item.add(line)
+            self.picks.add(item)
+        self.picks.show_all()
+        first = self.picks.get_row_at_index(0)
+        if first:
+            self.picks.select_row(first)
+        self.result.set_text('↑ ↓   enter    esc' if first else 'no match')
+
+    def current_folder(self):
+        pid = self.children[self.state.current]
+        if pid:
+            try:
+                folder = os.readlink('/proc/%d/cwd' % pid)
+                if os.path.isabs(folder) and os.path.isdir(folder):
+                    return folder
+            except OSError:
+                pass
+        return None
+
+    def launch_selected(self, _entry, item=None):
+        if not self.state.launching:
+            return
+        selected = item or self.picks.get_selected_row()
+        if selected is None:
+            return
+        kind, key = selected.choice
+        if kind or key == 'files':
+            context = self.screen.get_display().get_app_launch_context()
+            context.set_timestamp(Gtk.get_current_event_time())
+            try:
+                if kind:
+                    ok = self.applications[key].launch([], context)
+                else:
+                    here = self.current_folder() or GLib.get_home_dir()
+                    url = Gio.File.new_for_path(here).get_uri()
+                    ok = Gio.AppInfo.launch_default_for_uri(url, context)
+            except (GLib.Error, KeyError):
+                ok = False
+            if not ok:
+                self.result.set_text('unable to open')
+                return
+        self.state.launching = False
+        if not kind:
+            if key.startswith('slot'):
+                self.enter(int(key[-1]))
+                return
+            if key == 'branch':
+                if self.state.accepts(self.state.current):
+                    self.branch()
+                    return
+                self.note = 'connect a shell before branching'
+            elif key == 'split':
+                if self.state.split():
+                    self.open_shell(self.state.current)
+            elif key == 'theme':
+                self.next_theme()
+            elif key == 'gauge':
+                self.toggle_instrument()
+                return
+            elif key == 'focus':
+                self.timeline = not self.timeline
+        self.sync()
+
+    def next_theme(self):
+        self.paint(THEMES[(THEMES.index(self.theme) + 1) % len(THEMES)])
+
+    def toggle_instrument(self):
+        self.timeline = True
+        self.telemetry = not self.telemetry
+        self.note = '' if self.details else 'instruments need a larger work area'
+        self.refresh_dial()
+        self.sync()
+
+    def launcher_key(self, key, mods):
+        if key == 'escape' or (key == 'p' and mods == (
+                Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)):
+            self.toggle_launcher()
+        elif key in ('up', 'down'):
+            item = self.picks.get_selected_row()
+            if item:
+                target = self.picks.get_row_at_index(item.get_index() + (1 if key == 'down' else -1))
+                if target:
+                    self.picks.select_row(target)
+        elif key in ('return', 'kp_enter'):
+            self.launch_selected(None)
+        else:
+            return False
+        return True
+
     def channel_press(self, widget, event, index):
         if event.button == 1 and self.state.accepts(index):
             self.terminals[index].grab_focus()
@@ -367,10 +606,8 @@ class Surface:
         return self.press(widget, event, index)
 
     def refresh_dial(self):
-        if not self.details or not self.timeline:
+        if not (self.details and self.timeline and self.telemetry and len(self.state.panes) == 1):
             return
-        self.local_time.set_text(time.strftime('%H:%M'))
-        self.date.set_text(time.strftime('%a  %d %b').lower())
         for label_view, text in zip(self.values, metrics(self.readings)):
             label_view.set_text(text)
         try:
@@ -391,14 +628,70 @@ class Surface:
                 group = 0
             self.foreground[index] = group if group > 0 and group != pid else None
 
+    def draw_landscape(self):
+        key = (self.theme, self.width, self.height)
+        if key == self.art_key:
+            return
+        self.art_key = key
+        w, h = self.width, self.height
+        try:
+            if w > 0 and h > 0 and w * h <= 10000000:
+                picture = vector(w, h, INK[self.theme], landscape(self.theme, w, h))
+                self.backdrop.set_from_pixbuf(picture)
+            else:
+                self.backdrop.clear()
+        except GLib.Error:
+            self.backdrop.clear()
+
+    def update_clock(self):
+        now = time.strftime('%H:%M')
+        if now != self.sky_time:
+            self.sky_time = now
+            self.large_time.set_text(now)
+            self.day.set_text(time.strftime('%a  %d  %b').upper())
+            self.local_time.set_text(now)
+            self.date.set_text(time.strftime('%a  %d %b').lower())
+
     def layout(self):
-        self.details = self.available_width >= 1000 and self.available_height >= 680
-        show = self.details and self.timeline
+        state = self.state
+        context = self.shell.get_style_context()
+        if self.timeline:
+            context.remove_class('plain')
+        else:
+            context.add_class('plain')
+        exposed = state.exposed
+        drawing = state.launching
+        self.details = self.width >= 1024 and self.height >= 650
+        wide = self.details and len(state.panes) == 1 and self.zoom <= 12
+        wide = wide and self.width - self.margin * 2 >= 80 * max(9, self.zoom - 2) + 314
+        show = self.timeline and self.telemetry and self.details and not drawing and len(state.panes) == 1
+        side = drawing or show or (self.timeline and (wide or not exposed))
+        self.solo = drawing and (self.width < 1100 or len(state.panes) > 1)
+        margin = self.margin if self.timeline or drawing or not exposed else 0
+        vertical = min(70, max(20, self.height // 13)) if margin and self.details else margin
+        if show:
+            vertical = min(18, vertical)
+        for edge in (self.frame.set_margin_start, self.frame.set_margin_end):
+            edge(margin)
+        self.frame.set_margin_top(vertical)
+        self.frame.set_margin_bottom(vertical)
+        self.available_width = self.width - margin * 2
+        aside = min(480, max(292, round(self.width * .30))) if side else 0
+        if self.solo:
+            aside = max(1, self.available_width)
+        self.aside.set_size_request(aside, -1)
+        self.aside.set_visible(side)
+        self.sky.set_visible(side and not (drawing or show))
         self.instrument.set_visible(show)
-        self.meters.set_visible(not show)
+        self.drawer.set_visible(drawing)
+        self.backdrop.set_visible(self.timeline or not exposed or drawing)
         self.top.set_visible(self.timeline)
-        self.footer.set_visible(self.timeline or self.state.finding or not self.state.exposed)
-        self.work_width = self.available_width - (260 if show else 0)
+        self.launch_hint.set_visible(not self.narrow)
+        self.shell.set_visible(exposed and not self.solo)
+        self.rest.set_visible(not exposed and not drawing)
+        self.overlay.set_overlay_pass_through(self.frame, not exposed and not drawing)
+        self.work_width = self.available_width - (aside + 18 if side else 0)
+        self.work_width -= 36 if self.timeline else 0
         self.orient()
 
     def changed_theme(self, settings, *_):
@@ -411,7 +704,7 @@ class Surface:
             self.open_shell(index)
         self.sync()
         if not session:
-            # An explicit activation may request focus. Login never covers restored apps.
+            # Only explicit activation may ask for focus.
             self.window.present_with_time(Gtk.get_current_event_time())
 
     def fit(self, *_):
@@ -425,19 +718,14 @@ class Surface:
             self.monitor = target
             self.changed = target.connect('notify::workarea', self.fit)
         work = target.get_workarea()
+        self.width, self.height = work.width, work.height
         self.narrow = work.width < 850
-        margin = 12 if self.narrow else 24
-        self.frame.set_margin_start(margin)
-        self.frame.set_margin_end(margin)
-        self.frame.set_margin_top(margin // 2)
-        self.frame.set_margin_bottom(margin // 2)
-        self.frame.set_spacing(8 if self.narrow else 12)
-        self.available_width = work.width - margin * 2
-        self.available_height = work.height
-        self.layout()
+        self.margin = 12 if self.narrow else min(56, work.width // 36)
         self.compact = work.height < 440
+        self.layout()
         self.window.move(work.x, work.y)
         self.window.resize(work.width, work.height)
+        self.draw_landscape()
         self.meters.set_text(self.readings.summary(self.narrow))
         self.status_line()
 
@@ -471,9 +759,10 @@ class Surface:
         stat = read('/proc/stat', 512).split('\n', 1)[0]
         self.readings.sample(stat, read('/proc/meminfo', 4096), self.battery)
         self.meters.set_text(self.readings.summary(self.narrow))
+        self.update_clock()
         self.activity.sample(reset)
         self.refresh_dial()
-        if self.timeline and not self.compact:
+        if self.timeline and self.telemetry and not self.compact:
             self.chart.draw()
         self.status_line()
         return True
@@ -482,6 +771,10 @@ class Surface:
         was_obscured = self.obscured
         self.obscured = event.state == Gdk.VisibilityState.FULLY_OBSCURED
         if was_obscured and not self.obscured:
+            if self.state.exposed and not self.solo:
+                for i in self.state.panes:
+                    self.activity.seen(i)
+                self.update_panel()
             self.sample()
         return False
 
@@ -490,12 +783,10 @@ class Surface:
         context.remove_class(self.theme)
         self.theme = theme
         context.add_class(theme)
-        try:
-            self.seal.set_from_pixbuf(vector(192, 192, INK[theme], mark()))
-        except GLib.Error:
-            self.seal.clear()
-        self.scale.draw()
-        self.chart.draw()
+        self.draw_landscape()
+        self.update_panel()
+        if self.telemetry:
+            self.chart.draw()
         self.refresh_dial()
         for i, terminal in enumerate(self.terminals):
             if terminal is not None:
@@ -505,15 +796,15 @@ class Surface:
     def set_colors(self, terminal):
         # Preserve the distinction between ANSI colors on either polarity.
         if self.theme == 'white':
-            palette = ('#17242c #913c43 #25654c #805114 #1b6088 #754f7c #166466 #b1bfc6 '
-                       '#556b78 #a83842 #24644c #7c521e #235c7e #714778 #1d6567 #edf1f3')
+            palette = ('#17242c #913c43 #25654c #805114 #1a5b80 #754f7c #166466 #b1bfc6 '
+                       '#556b78 #a83842 #24644c #7c521e #235c7e #714778 #1d6567 #f0f4f4')
         else:
-            palette = ('#10161d #de9698 #94cbb2 #d6bb91 %s #bbaacf #8cc7c6 #c1d0db '
-                       '#8598a6 #edb2b0 #acd6c0 #e2cba5 #acd3eb #d2bee2 #b8dcda #d9e3eb'
+            palette = ('#10171e #f297a7 #92dbbd #f0bf8b %s #c7a2ed #73d7dc #c9d9de '
+                       '#91a4ad #ffaeb6 #a4ecd7 #f9d390 #91cfff #d7aeff #96e5e4 #edf0ff'
                        % ACCENT[self.theme])
         ink, paper = color(INK[self.theme]), color(PAPER[self.theme])
         terminal.set_colors(ink, paper, [color(value) for value in palette.split()])
-        terminal.set_color_cursor(color(ACCENT[self.theme]))
+        terminal.set_color_cursor(color(MINT[self.theme]))
         terminal.set_color_cursor_foreground(paper)
         terminal.set_color_highlight(color(SELECT[self.theme]))
         terminal.set_color_highlight_foreground(ink)
@@ -550,17 +841,25 @@ class Surface:
     def status_line(self, *_):
         state = self.state
         i = state.current
-        self.seal.set_visible(not self.compact and not (self.timeline and self.details))
-        self.chart.box.set_visible(self.timeline and not self.compact)
+        self.chart.box.set_visible(self.timeline and self.telemetry and not self.compact and self.height >= 720)
         self.identity.set_visible(not self.narrow)
+        self.identity.set_text('  /  ' + self.system.machine + '   ' + self.system.release)
+        self.rest.get_child().set_text(self.note or ('trinity    /    click to %s' %
+            ('start bash' if state.idle() else 'resume')))
+        self.update_panel()
         self.footer.set_visible(self.timeline or state.finding or not state.exposed or bool(self.note))
         for n, item in enumerate(self.slots):
             marker = '>' if n == i else '+' if state.slots[n] != 'closed' else ' '
             if self.activity.unseen & (1 << n):
                 marker = '!'
-            item.set_text('%s%02d' % (marker, n + 1))
-            item.set_opacity(1 if n == i else 0.8)
-            item.set_visible(not (self.details and self.timeline))
+            item.set_text('%02d%s' % (n + 1, '!' if marker == '!' else ''))
+            context = item.get_style_context()
+            for flag, enabled in (('selected', n == i), ('unseen', marker == '!'),
+                                  ('live', state.slots[n] != 'closed')):
+                if enabled:
+                    context.add_class(flag)
+                else:
+                    context.remove_class(flag)
             channel, status_view = self.channels[n]
             phase = state.slots[n]
             selected = n == i
@@ -591,14 +890,8 @@ class Surface:
         if state.monitor and not state.finding:
             status += '    monitor on'
         self.status.set_text(status)
-        if state.finding:
-            hint = 'enter / shift+enter    esc'
-        elif self.narrow:
-            hint = 'ctrl+shift+?'
-        elif state.exposed:
-            hint = 'ctrl+shift    enter branch    i focus    ? keys'
-        else:
-            hint = 'cpu / 2 s     ctrl+shift    t palette    ? keys'
+        self.meters.set_visible(not (self.narrow or self.note or state.finding))
+        hint = 'enter / shift+enter    esc' if state.finding else 'ctrl+shift+?'
         self.hint.set_text(hint)
         self.hint.set_visible(not self.note and not (self.narrow and state.finding))
 
@@ -612,6 +905,10 @@ class Surface:
                     if terminal is not None:
                         terminal.search_set_regex(None, 0)
         self.find.set_visible(state.finding)
+        if not state.launching:
+            if self.query.get_text():
+                self.query.set_text('')
+            self.applications.clear()
         for n, terminal in enumerate(self.terminals):
             if terminal is None:
                 continue
@@ -619,39 +916,34 @@ class Surface:
             self.panes[n].set_visible(n in state.panes)
             if n in state.panes:
                 self.work.reorder_child(self.panes[n], state.panes.index(n))
-                self.rules[n].box.set_visible(self.timeline)
+                self.rules[n].box.set_visible(self.timeline and (self.telemetry or len(state.panes) > 1))
                 self.rules[n].draw()
         self.layout()
         self.desk.set_visible_child_name('work' if state.exposed else 'paper')
-        if state.exposed:
+        if state.exposed and not self.solo and not self.obscured:
             for index in state.panes:
                 self.activity.seen(index)
-        if self.timeline and not self.compact:
+        if self.timeline and self.telemetry and not self.compact:
             self.chart.draw()
         self.status_line()
-        if state.finding:
+        if state.launching:
+            self.query.grab_focus()
+        elif state.finding:
             self.find.grab_focus()
         elif state.accepts(i):
             self.terminals[i].grab_focus()
         elif not state.exposed:
-            self.idle.grab_focus()
+            self.ground.grab_focus()
 
     def branch(self):
-        # Ask the kernel for the current Bash directory, never parse a prompt.
-        pid = self.children[self.state.current]
-        if not pid or 'closed' not in self.state.slots:
+        folder = self.current_folder()
+        if 'closed' not in self.state.slots:
             self.note = 'all three shells are in use'
-        else:
-            try:
-                folder = os.readlink('/proc/%d/cwd' % pid)
-                if not os.path.isabs(folder) or not os.path.isdir(folder):
-                    raise ValueError()
-            except (OSError, ValueError):
-                self.note = 'current directory unavailable'
-            else:
-                if self.state.branch():
-                    self.note = ''
-                    self.open_shell(self.state.current, folder)
+        elif not folder:
+            self.note = 'current directory unavailable'
+        elif self.state.branch():
+            self.note = ''
+            self.open_shell(self.state.current, folder)
         self.sync()
 
     def open_shell(self, index, folder=None):
@@ -679,7 +971,8 @@ class Surface:
         def changed(*_):
             if not self.closed and self.terminals[index] is terminal:
                 self.activity.changed(index, self.state.exposed and index in self.state.panes
-                                      and not self.obscured)
+                                      and not self.obscured and not self.solo)
+                self.update_panel()
 
         terminal.connect('contents-changed', changed)
         terminal.connect('button-press-event', self.press, index)
@@ -760,6 +1053,8 @@ class Surface:
         shift = Gdk.ModifierType.SHIFT_MASK
         key = (Gdk.keyval_name(event.keyval) or '').lower()
         i = state.current
+        if state.launching:
+            return self.launcher_key(key, mods)
         if state.finding:
             if key == 'escape':
                 self.note = ''
@@ -782,6 +1077,10 @@ class Surface:
                 self.sync()
             else:
                 self.enter()
+        elif key == 'p':
+            self.toggle_launcher()
+        elif key == 'g':
+            self.toggle_instrument()
         elif key == 'i':
             self.timeline = not self.timeline
             self.note = ''
@@ -792,13 +1091,12 @@ class Surface:
             if target is not None:
                 self.enter(target)
         elif key == 't':
-            self.paint(THEMES[(THEMES.index(self.theme) + 1) % len(THEMES)])
+            self.next_theme()
         elif key in ('question', 'slash'):
             self.note = '' if self.note else (
-                '1-3 shell   s split   f find   t theme   m monitor   space cover'
+                'p launch  1-3 shell  s split  f find  t theme  i focus  g gauge'
                 if self.narrow else
-                'ctrl+shift   1-3 shell   enter branch   s split   f find   c/v copy/paste   +/-/0 zoom'
-                '   t theme   i focus   tab new   m monitor')
+                'ctrl+shift   p launch   enter branch   s split   f find   t theme   i plain   g graph   m monitor')
             self.status_line()
         elif key == 'q':
             if state.idle():
@@ -838,12 +1136,14 @@ class Surface:
                 if terminal is not None:
                     terminal.set_font(Pango.FontDescription.from_string(
                         'DejaVu Sans Mono %d' % self.zoom))
+            self.layout()
         else:
             return False
         return True
 
     def shutdown(self, *_):
         self.closed = True
+        self.enable_panel(False)
         GLib.source_remove(self.clock)
         if self.appearance is not None:
             self.settings.disconnect(self.appearance)
@@ -863,7 +1163,7 @@ def run_preview(theme):
     return app.run(['desktop-terminal'])
 
 
-def run(theme=None, stop=False, select=None, session=False):
+def run(theme=None, stop=False, select=None, session=False, panel_off=False):
     app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
     surfaces = []
 
@@ -876,6 +1176,10 @@ def run(theme=None, stop=False, select=None, session=False):
                     return 1
                 surfaces[0].window.destroy()
             return 0
+        if choice == 'panel-off' and len(args) == 1:
+            if surfaces:
+                surfaces[0].enable_panel(False)
+            return 0
         if len(args) > 1 or choice not in (None, 'session', '1', '2', '3') + THEMES:
             return 2
         first = not surfaces
@@ -887,8 +1191,10 @@ def run(theme=None, stop=False, select=None, session=False):
         if not first and choice in THEMES:
             surface.paint(choice)
             return 0
-        if not first and choice == 'session':
-            return 0
+        if choice == 'session':
+            surface.enable_panel(True)
+            if not first:
+                return 0
         index = int(choice) - 1 if choice in ('1', '2', '3') else surface.state.current
         surface.engage(index, session=choice == 'session')
         return 0
@@ -897,6 +1203,8 @@ def run(theme=None, stop=False, select=None, session=False):
     args = ['desktop-terminal']
     if stop:
         args.append('stop')
+    elif panel_off:
+        args.append('panel-off')
     elif select:
         args.append(select)
     elif session:

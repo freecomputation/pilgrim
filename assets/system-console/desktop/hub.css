@@ -1,37 +1,39 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 #desktop-hub {
-  background: #10161d;
-  color: #d2dce5;
-  border: 1px solid #4a6272;
+  background: #10171e;
+  color: #d9e6e9;
+  border: 1px solid #4d6c77;
   font-family: "DejaVu Sans Mono", monospace;
   font-size: 10pt;
 }
 #desktop-hub label { text-shadow: none; color: inherit; font-family: inherit; }
-#desktop-hub .mast { padding: 10px 14px 8px; border-bottom: 1px solid #4a6272; }
-#desktop-hub .identity { color: #88bcdb; font-weight: bold; }
-#desktop-hub .hint, #desktop-hub .subtitle { color: #9eb1be; font-size: 9pt; }
+#desktop-hub .mast { padding: 16px 18px 12px; background: #15202a; border-bottom: 1px solid #2b4652; }
+#desktop-hub .identity { color: #8ed8cd; font-weight: bold; letter-spacing: 1px; }
+#desktop-hub .hint, #desktop-hub .subtitle { color: #a4bac3; font-size: 9pt; }
 #desktop-hub entry, #desktop-hub button {
-  color: #d2dce5;
-  background: #10161d;
-  border: 1px solid #4a6272;
-  padding: 3px 7px;
+  color: #d9e6e9;
+  background: #10171e;
+  border: 1px solid #2b4652;
+  padding: 5px 9px;
   border-radius: 0;
   box-shadow: none;
   text-shadow: none;
 }
 #desktop-hub button { min-width: 20px; }
-#desktop-hub button:hover { background: #223340; }
-#desktop-hub entry { font-size: 11pt; min-height: 25px; caret-color: #d2dce5; }
-#desktop-hub entry:focus, #desktop-hub button:focus { border-color: #88bcdb; }
-#desktop-hub list, #desktop-hub row { background: #10161d; color: #d2dce5; }
+#desktop-hub button:hover { background: #203944; }
+#desktop-hub entry { font-size: 12pt; min-height: 25px; caret-color: #d9e6e9; }
+#desktop-hub entry:focus, #desktop-hub button:focus { border-color: #86dfcb; }
+#desktop-hub list, #desktop-hub row { background: #10171e; color: #d9e6e9; }
 #desktop-hub row { border-left: 2px solid transparent; padding: 0 3px; }
-#desktop-hub row:hover { background: #141e27; }
-#desktop-hub row:selected { background: #192631; border-left-color: #88bcdb; }
-#desktop-hub row:selected .hint { color: #88bcdb; }
+#desktop-hub row:hover { background: #15202a; }
+#desktop-hub row:selected { background: #1a2b35; border-left-color: #8ed8cd; }
+#desktop-hub row:selected .hint { color: #8ed8cd; }
+#desktop-hub .task { font-weight: bold; }
+#desktop-hub .hint { color: #e5bd83; }
 #desktop-hub .receipt {
-  color: #9eb1be;
-  background: #10161d;
+  color: #a4bac3;
+  background: #15202a;
   font-size: 9pt;
-  border-top: 1px solid #4a6272;
+  border-top: 1px solid #4d6c77;
   padding: 9px 14px;
 }

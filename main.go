@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial2+x200.7"
+const version = "0.1~trial2+x200.8"
 
 func run(args []string) int {
 	action := "plan"

@@ -46,7 +46,7 @@
     ]
   },
   "workstation-installer": {
-    "preview": "0.1~trial2+x200.7",
+    "preview": "0.1~trial2+x200.8",
     "interface": "init"
   },
   "security-guardian": {
@@ -56,11 +56,11 @@
     "sha256": "99cf3827da424e333154429d428c395e5dc62f7cd36f82975fe9536b6848da81"
   },
   "desktop-terminal": {
-    "revision": "6297111447e26681967c7e52690ab721246d7909c09be42dee864300f712095e",
+    "revision": "454a01200aaa251ef36bb8c7a629647010239d16c7e99ada6a110413fd704603",
     "inputs": [
       {
         "file": "desktop-terminal",
-        "sha256": "490efd0031a4b40603635af7465f58739575e048b70c1b742f73746d47b014b5"
+        "sha256": "3ef6efb384c3e9784e37cf945e7885c59bc0e50f50225272f4b2cea4ffb00d49"
       },
       {
         "file": "desktop/desktop-terminal.desktop",
@@ -68,19 +68,23 @@
       },
       {
         "file": "terminal_core/desktop_surface.py",
-        "sha256": "414cd4711a5215139b28c0e2000e5c4262560a087ec91a8f57eb8184730de677"
+        "sha256": "30333ea43bf0a9f6f209cb6cab9ef84c0546791dba62d962d53361a84cd84414"
       },
       {
         "file": "terminal_core/shell_workspace.py",
-        "sha256": "e974856f1357ee7d94384b9ac1bdf151c1dc7b91aafa4abe8a3fdd13dcbb299d"
+        "sha256": "2ca8d9de5135b2824b7758b3a61de1ce2f82b0105b4e0848990f45fd01ffb27b"
       },
       {
         "file": "terminal_core/surface.css",
-        "sha256": "51c0bcdb906caf59d24e761be53d22ee835850e8132e9a45e51f9c19d0577776"
+        "sha256": "153662d13e6c859e06737042840b01ab2124b4adcf9618cd1b8166ead03a7660"
       },
       {
         "file": "terminal_core/desktop.bash",
-        "sha256": "f7f71becdb2f40a32f5bcd8e888e7f04150a057a14084c9226327f899642f925"
+        "sha256": "d5852a552667bd983ce9eefbdd0b58b667bcc55948a4576078474a2f19a84aa9"
+      },
+      {
+        "file": "terminal_core/landscape.py",
+        "sha256": "10cc8e39c637961c713a7afd5a1512417b8bca1c3aba0677dc24788965369a8e"
       }
     ]
   }

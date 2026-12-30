@@ -35,51 +35,52 @@
   </frame_geometry>
 
   <draw_ops name="active">
-    <rectangle color="#10161d" x="0" y="0" width="width" height="height" filled="true"/>
-    <line color="#88bcdb" x1="0" y1="height-1" x2="width-1" y2="height-1"/>
+    <rectangle color="#10171e" x="0" y="0" width="width" height="height" filled="true"/>
+    <line color="#2b4652" x1="0" y1="height-1" x2="width-1" y2="height-1"/>
+    <line color="#8ed8cd" x1="0" y1="height-1" x2="35" y2="height-1" width="2"/>
   </draw_ops>
   <draw_ops name="inactive">
-    <rectangle color="#141e27" x="0" y="0" width="width" height="height" filled="true"/>
-    <line color="#4a6272" x1="0" y1="height-1" x2="width-1" y2="height-1"/>
+    <rectangle color="#15202a" x="0" y="0" width="width" height="height" filled="true"/>
+    <line color="#4d6c77" x1="0" y1="height-1" x2="width-1" y2="height-1"/>
   </draw_ops>
   <draw_ops name="caption">
-    <title x="1" y="(height-title_height)/2" color="#d2dce5"/>
+    <title x="1" y="(height-title_height)/2" color="#d9e6e9"/>
   </draw_ops>
   <draw_ops name="quiet">
-    <title x="1" y="(height-title_height)/2" color="#9eb1be"/>
+    <title x="1" y="(height-title_height)/2" color="#a4bac3"/>
   </draw_ops>
   <draw_ops name="panel">
-    <rectangle color="#10161d" x="0" y="0" width="width" height="height" filled="true"/>
+    <rectangle color="#10171e" x="0" y="0" width="width" height="height" filled="true"/>
   </draw_ops>
   <draw_ops name="keyline">
-    <rectangle color="#4a6272" x="0" y="0" width="width-1" height="height-1" filled="false"/>
+    <rectangle color="#4d6c77" x="0" y="0" width="width-1" height="height-1" filled="false"/>
   </draw_ops>
   <draw_ops name="hover">
-    <rectangle color="#223340" x="0" y="0" width="width" height="height" filled="true"/>
-    <rectangle color="#9eb1be" x="0" y="0" width="width-1" height="height-1" filled="false"/>
+    <rectangle color="#203944" x="0" y="0" width="width" height="height" filled="true"/>
+    <rectangle color="#a4bac3" x="0" y="0" width="width-1" height="height-1" filled="false"/>
   </draw_ops>
   <draw_ops name="pressed">
-    <rectangle color="#2d414f" x="0" y="0" width="width" height="height" filled="true"/>
-    <line color="#d2dce5" x1="0" y1="height-1" x2="width-1" y2="height-1"/>
+    <rectangle color="#2b4652" x="0" y="0" width="width" height="height" filled="true"/>
+    <line color="#d9e6e9" x1="0" y1="height-1" x2="width-1" y2="height-1"/>
   </draw_ops>
   <draw_ops name="application">
     <icon x="(width-16)/2" y="(height-16)/2" width="16" height="16"/>
   </draw_ops>
   <draw_ops name="close-symbol">
-    <line color="#d2dce5" x1="7" y1="6" x2="15" y2="14" width="2"/>
-    <line color="#d2dce5" x1="7" y1="14" x2="15" y2="6" width="2"/>
+    <line color="#e5bd83" x1="7" y1="6" x2="15" y2="14" width="2"/>
+    <line color="#e5bd83" x1="7" y1="14" x2="15" y2="6" width="2"/>
   </draw_ops>
   <draw_ops name="minimize-symbol">
-    <rectangle color="#d2dce5" x="6" y="13" width="11" height="2" filled="true"/>
+    <rectangle color="#d9e6e9" x="6" y="13" width="11" height="2" filled="true"/>
   </draw_ops>
   <draw_ops name="maximize-symbol">
-    <rectangle color="#d2dce5" x="6" y="6" width="10" height="8" filled="false"/>
-    <line color="#d2dce5" x1="6" y1="7" x2="16" y2="7"/>
+    <rectangle color="#d9e6e9" x="6" y="6" width="10" height="8" filled="false"/>
+    <line color="#d9e6e9" x1="6" y1="7" x2="16" y2="7"/>
   </draw_ops>
   <draw_ops name="restore-symbol">
-    <rectangle color="#d2dce5" x="8" y="5" width="9" height="7" filled="false"/>
-    <rectangle color="#10161d" x="5" y="8" width="10" height="8" filled="true"/>
-    <rectangle color="#d2dce5" x="5" y="8" width="9" height="7" filled="false"/>
+    <rectangle color="#d9e6e9" x="8" y="5" width="9" height="7" filled="false"/>
+    <rectangle color="#10171e" x="5" y="8" width="10" height="8" filled="true"/>
+    <rectangle color="#d9e6e9" x="5" y="8" width="9" height="7" filled="false"/>
   </draw_ops>
   <draw_ops name="close-normal">
     <include name="close-symbol"/>

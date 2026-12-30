@@ -47,6 +47,7 @@ import (
 //go:embed assets/system-console/desktop/desktop-session.desktop
 //go:embed assets/system-console/desktop/desktop_profile.py
 //go:embed assets/system-console/terminal_core/desktop.bash
+//go:embed assets/system-console/terminal_core/landscape.py
 var consoleAssets embed.FS
 
 type componentPath struct {
@@ -86,6 +87,7 @@ var components = [...]componentPath{
 	{"desktop/desktop-session.desktop", "etc/xdg/autostart/desktop-session.desktop", "0644"},
 	{"desktop/desktop_profile.py", "usr/lib/trinity/desktop-hub/desktop_profile.py", "0644"},
 	{"terminal_core/desktop.bash", "usr/lib/trinity/desktop-terminal/desktop.bash", "0644"},
+	{"terminal_core/landscape.py", "usr/lib/trinity/desktop-terminal/landscape.py", "0644"},
 }
 
 func componentFiles(media fs.FS) (payload, error) {

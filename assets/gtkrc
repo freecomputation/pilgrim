@@ -1,3 +1,3 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 include "/usr/share/themes/Greybird/gtk-2.0/gtkrc"
-gtk-color-scheme = "bg_color:#141e27\nfg_color:#d2dce5\nbase_color:#10161d\ntext_color:#d2dce5\nselected_bg_color:#233e52\nselected_fg_color:#d2dce5\ntooltip_bg_color:#10161d\ntooltip_fg_color:#d2dce5"
+gtk-color-scheme = "bg_color:#15202a\nfg_color:#d9e6e9\nbase_color:#10171e\ntext_color:#d9e6e9\nselected_bg_color:#234956\nselected_fg_color:#d9e6e9\ntooltip_bg_color:#10171e\ntooltip_fg_color:#d9e6e9"

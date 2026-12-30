@@ -11,9 +11,9 @@ import tempfile
 
 # Ordered tones let the GTK, Marco and SVG files share one geometry.
 TONES = {
-    'black': '10161d d2dce5 141e27 192631 223340 2d414f 4a6272 8598a6 9eb1be c1d0db 88bcdb 233e52',
-    'white': 'edf1f3 21313d e4eaee d9e2e8 d1dde4 bbcbd5 849daa 526774 475c6b 2f424d 1b6088 c4dce9',
-    'blue': '0d1c30 d7e4ef 10233b 162b46 1c3752 2a4562 496b8c 869fba a8bdd1 c6d6e7 91c9ee 204464',
+    'black': '10171e d9e6e9 15202a 1a2b35 203944 2b4652 4d6c77 91a4ad a4bac3 c9d9de 86dfcb 234956 8ed8cd e5bd83',
+    'white': 'f0f4f4 203147 e3ecf0 d5e2ea cbdce5 b8ccd7 78919e 506574 3e5566 253c4c 1a5b80 bedae7 22654c 854d19',
+    'blue': '111526 e0e4fa 171d33 202743 293455 353e65 566493 9ca4c4 aeb8da cdd3ef a0c9ff 32446d 8aebcf ffb496',
 }
 THEME_FILES = {
     'gtk.css': 'gtk-3.0/gtk.css',
@@ -29,7 +29,7 @@ RUNTIME = PROGRAMS + (
     'desktop/desktop-hub.desktop', 'desktop/desktop-terminal.desktop',
     'desktop/desktop-session.desktop', 'desktop/seal.svg',
     'terminal_core/shell_workspace.py', 'terminal_core/desktop_surface.py',
-    'terminal_core/surface.css', 'terminal_core/desktop.bash',
+    'terminal_core/surface.css', 'terminal_core/desktop.bash', 'terminal_core/landscape.py',
 ) + tuple('desktop/theme/' + name for name in THEME_FILES) + (
     'desktop/theme/icons.theme',
 ) + tuple('desktop/theme/icons/' + name for name in ICONS)
@@ -225,6 +225,7 @@ class Profile:
             path = '/org/mate/panel/toplevels/' + panel_id + '/'
             panel = self.settings('org.mate.panel.toplevel', path)
             self.keys['size/' + panel_id] = (panel, 'size')
+            self.keys['background/' + panel_id] = (panel.get_child('background'), 'type')
             if panel.get_string('orientation') == 'bottom':
                 self.panels[panel_id] = panel
         self.bottom = next((k for k, v in self.panels.items() if v.get_int('monitor') == 0),
@@ -265,7 +266,15 @@ class Profile:
             return {}
         name = 'size/' + self.bottom
         panel, key = self.keys[name]
-        return {name: compact(panel.get_int(key))} if panel.is_writable(key) else {}
+        wanted = {name: compact(panel.get_int(key))} if panel.is_writable(key) else {}
+        # A panel-specific color or image otherwise masks the GTK panel theme.
+        # Change only the selector so the user's color, image and opacity survive.
+        name = 'background/' + self.bottom
+        if name in self.keys:
+            background, key = self.keys[name]
+            if background.is_writable(key) and background.get_string(key) in ('color', 'image'):
+                wanted[name] = 'none'
+        return wanted
 
     def stage(self, wanted):
         edits = modifications(self.keys, wanted)
@@ -453,9 +462,9 @@ def choose(parent, initial):
     body.set_spacing(8)
     body.set_border_width(14)
     body.add(Gtk.Label(label='Panel, windows, icons and terminal', xalign=0))
-    for number, (name, title) in enumerate((('black', 'Graphite'),
-                                             ('white', 'Paper'),
-                                             ('blue', 'Navy'))):
+    for number, (name, title) in enumerate((('black', 'Graphite  /  forest'),
+                                             ('white', 'Paper  /  morning'),
+                                             ('blue', 'Navy  /  dusk'))):
         button = Gtk.Button.new_with_label(('*  ' if name == initial else '   ') + title)
         button.connect('clicked', lambda _button, n=number: dialog.response(n))
         body.add(button)
@@ -536,8 +545,10 @@ def preview_session(profile, selected):
         try:
             profile.try_launcher()
             surface = Surface(app, selected, preview=True)
+            if profile.bottom is not None:
+                surface.enable_panel(True)
             surface.engage(0)
-            line = label('', 'accent', flexible=True)
+            line = label('', 'return', flexible=True)
             surface.frame.pack_end(line, False, False, 0)
             line.show()
             deadline = GLib.get_monotonic_time() + 30 * 1000000
@@ -578,6 +589,7 @@ def preview_session(profile, selected):
             profile.revert_trial()
 
     if not surface.closed:
+        surface.enable_panel(False)
         surface.window.disconnect(handler)
         line.set_text(('mate colors and height kept' if decision == [True] else 'mate restored')
                       + '    exit each shell to leave the preview')
@@ -598,7 +610,13 @@ def command(args, here, core):
             print('OK    GTK, Marco and icon sources    black / white / blue')
             if profile.bottom is not None:
                 size = profile.panels[profile.bottom].get_int('size')
-                print('OK    bottom panel    %d px to %d px' % (size, compact(size)))
+                wanted = profile.panel_changes()
+                target = wanted.get('size/' + profile.bottom, size)
+                bg, key = profile.keys['background/' + profile.bottom]
+                state = bg.get_string(key)
+                target_bg = wanted.get('background/' + profile.bottom, state)
+                print('OK    bottom panel    %d px to %d px    background %s to %s' %
+                      (size, target, state, target_bg))
             else:
                 print('NOTE  No bottom panel. Use the Applications menu.')
             import gi
@@ -616,6 +634,7 @@ def command(args, here, core):
         with profile:
             if args.restore:
                 profile.restore()
+                subprocess.run([str(here / 'desktop-terminal'), '--panel-off'], check=False)
                 print('Restored managed desktop preferences. Existing shells remain running.')
                 return 0
             if args.install:

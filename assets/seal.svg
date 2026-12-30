@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" role="img">
   <title>Trinity · three arches and a cross</title>
-  <path d="M12 1C15 3 17 5 17 8 20 9 22 12 22 17 18 19 15 20 12 18 9 20 6 19 2 17 2 12 4 9 7 8 7 5 9 3 12 1Z" fill="#10161d" stroke="#88bcdb" stroke-width="1.5"/>
-  <path d="M12 6v10M8 10h8" stroke="#d2dce5" stroke-width="2"/>
-  <path d="M10 22h4" stroke="#d2dce5" stroke-width="1.5"/>
+  <path d="M12 1C15 3 17 5 17 8 20 9 22 12 22 17 18 19 15 20 12 18 9 20 6 19 2 17 2 12 4 9 7 8 7 5 9 3 12 1Z" fill="#10171e" stroke="#86dfcb" stroke-width="1.5"/>
+  <path d="M12 6v10M8 10h8" stroke="#d9e6e9" stroke-width="2"/>
+  <path d="M10 22h4" stroke="#d9e6e9" stroke-width="1.5"/>
 </svg>

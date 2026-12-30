@@ -4,27 +4,6 @@
     font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
     font-size: 10pt;
 }
-#terminal-surface.black { background-color: #10161d; color: #d2dce5; }
-#terminal-surface.black label.dim { color: #9eb1be; }
-#terminal-surface.black label.accent { color: #88bcdb; }
-#terminal-surface.black label.memory { color: #87d2b8; }
-#terminal-surface.black label.battery { color: #e2bd8e; }
-#terminal-surface.black .instrument { border-color: #2d414f; }
-#terminal-surface.black .channel:hover { background-color: #192631; }
-#terminal-surface.white { background-color: #edf1f3; color: #21313d; }
-#terminal-surface.white label.dim { color: #475c6b; }
-#terminal-surface.white label.accent { color: #1b6088; }
-#terminal-surface.white label.memory { color: #22654c; }
-#terminal-surface.white label.battery { color: #854d19; }
-#terminal-surface.white .instrument { border-color: #bbcbd5; }
-#terminal-surface.white .channel:hover { background-color: #d9e2e8; }
-#terminal-surface.blue { background-color: #0d1c30; color: #d7e4ef; }
-#terminal-surface.blue label.dim { color: #a8bdd1; }
-#terminal-surface.blue label.accent { color: #91c9ee; }
-#terminal-surface.blue label.memory { color: #83d9c5; }
-#terminal-surface.blue label.battery { color: #ebc493; }
-#terminal-surface.blue .instrument { border-color: #2a4562; }
-#terminal-surface.blue .channel:hover { background-color: #162b46; }
 #terminal-surface label {
     color: inherit;
     text-shadow: none;
@@ -32,17 +11,42 @@
     font-family: inherit;
     font-size: inherit;
 }
-#terminal-surface label.clock { font-size: 19pt; font-weight: normal; }
-#terminal-surface .instrument { padding-left: 18px; border-left: 1px solid; }
-#terminal-surface .channel { padding: 6px 0; }
-#terminal-surface vte-terminal {
+#terminal-surface .console,
+#terminal-surface .drawer,
+#terminal-surface .instrument {
+    border: 1px solid;
+    box-shadow: 0 12px 32px rgba(4, 8, 20, .32);
+}
+#terminal-surface .drawer, #terminal-surface .instrument { padding: 16px; }
+#terminal-surface .head { padding: 0 14px; }
+#terminal-surface .foot { padding: 7px 14px; }
+#terminal-surface .drawer list, #terminal-surface .drawer row { background: transparent; }
+#terminal-surface .drawer row { border: 0; padding: 7px 8px; }
+#terminal-surface .drawer row:selected { box-shadow: none; }
+#terminal-surface label.clock { font-size: 19pt; }
+#terminal-surface label.sky-clock {
+    color: #f8efff;
+    font-size: 42pt;
+    font-weight: bold;
+    letter-spacing: -2px;
+    padding-top: 10px;
+}
+#terminal-surface label.day { color: #f8efff; letter-spacing: 2px; }
+#terminal-surface.white label.day, #terminal-surface.white label.sky-clock { color: #1a334b; }
+#terminal-surface label.brand { font-weight: bold; letter-spacing: 1px; }
+#terminal-surface label.tab { padding: 9px 6px; font-weight: bold; }
+#terminal-surface label.return { padding: 9px 16px; font-weight: bold; }
+#terminal-surface .channel { padding: 4px 0; }
+#terminal-surface vte-terminal { padding: 13px 16px; border: 0; }
+#terminal-surface .plain, #terminal-surface .plain vte-terminal {
+    border: none;
+    box-shadow: none;
     padding: 0;
-    border: 0;
 }
 #terminal-surface entry {
     min-height: 0;
     min-width: 0;
-    padding: 0 3px;
+    padding: 5px 4px;
     color: inherit;
     caret-color: currentColor;
     font-family: inherit;
@@ -53,3 +57,72 @@
     box-shadow: none;
     text-shadow: none;
 }
+#terminal-surface.black { background-color: #10171e; color: #d9e6e9; }
+#terminal-surface.black .console,
+#terminal-surface.black .drawer,
+#terminal-surface.black .instrument { background-color: #10171e; border-color: #2b4652; }
+#terminal-surface.black .head,
+#terminal-surface.black .foot,
+#terminal-surface.black label.return { background-color: #15202a; color: #d9e6e9; }
+#terminal-surface.black label.dim,
+#terminal-surface.black label.tab { color: #a4bac3; }
+#terminal-surface.black label.brand,
+#terminal-surface.black label.memory,
+#terminal-surface.black label.tab.live { color: #8ed8cd; }
+#terminal-surface.black label.accent,
+#terminal-surface.black label.tab.selected { color: #86dfcb; box-shadow: inset 0 -2px #86dfcb; }
+#terminal-surface.black label.battery,
+#terminal-surface.black label.tab.unseen { color: #e5bd83; }
+#terminal-surface.black .channel:hover,
+#terminal-surface.black label.tab:hover,
+#terminal-surface.black .drawer row:hover { background-color: #1a2b35; }
+#terminal-surface.black .drawer row,
+#terminal-surface.black .drawer list { color: #d9e6e9; }
+#terminal-surface.black .drawer row:selected { background-color: #234956; color: #d9e6e9; }
+#terminal-surface.black .drawer entry { border-bottom: 1px solid #86dfcb; }
+#terminal-surface.white { background-color: #f0f4f4; color: #203147; }
+#terminal-surface.white .console,
+#terminal-surface.white .drawer,
+#terminal-surface.white .instrument { background-color: #f0f4f4; border-color: #b8ccd7; }
+#terminal-surface.white .head,
+#terminal-surface.white .foot,
+#terminal-surface.white label.return { background-color: #e3ecf0; color: #203147; }
+#terminal-surface.white label.dim,
+#terminal-surface.white label.tab { color: #3e5566; }
+#terminal-surface.white label.brand,
+#terminal-surface.white label.memory,
+#terminal-surface.white label.tab.live { color: #22654c; }
+#terminal-surface.white label.accent,
+#terminal-surface.white label.tab.selected { color: #1a5b80; box-shadow: inset 0 -2px #1a5b80; }
+#terminal-surface.white label.battery,
+#terminal-surface.white label.tab.unseen { color: #854d19; }
+#terminal-surface.white .channel:hover,
+#terminal-surface.white label.tab:hover,
+#terminal-surface.white .drawer row:hover { background-color: #d5e2ea; }
+#terminal-surface.white .drawer row,
+#terminal-surface.white .drawer list { color: #203147; }
+#terminal-surface.white .drawer row:selected { background-color: #bedae7; color: #203147; }
+#terminal-surface.white .drawer entry { border-bottom: 1px solid #1a5b80; }
+#terminal-surface.blue { background-color: #111526; color: #e0e4fa; }
+#terminal-surface.blue .console,
+#terminal-surface.blue .drawer,
+#terminal-surface.blue .instrument { background-color: #111526; border-color: #353e65; }
+#terminal-surface.blue .head,
+#terminal-surface.blue .foot,
+#terminal-surface.blue label.return { background-color: #171d33; color: #e0e4fa; }
+#terminal-surface.blue label.dim,
+#terminal-surface.blue label.tab { color: #aeb8da; }
+#terminal-surface.blue label.brand,
+#terminal-surface.blue label.memory,
+#terminal-surface.blue label.tab.live { color: #8aebcf; }
+#terminal-surface.blue label.accent,
+#terminal-surface.blue label.tab.selected { color: #a0c9ff; box-shadow: inset 0 -2px #a0c9ff; }
+#terminal-surface.blue label.battery,
+#terminal-surface.blue label.tab.unseen { color: #ffb496; }
+#terminal-surface.blue .channel:hover,
+#terminal-surface.blue label.tab:hover,
+#terminal-surface.blue .drawer row:hover { background-color: #202743; }
+#terminal-surface.blue .drawer row,
+#terminal-surface.blue .drawer list { color: #e0e4fa; }
+#terminal-surface.blue .drawer row:selected { background-color: #32446d; color: #e0e4fa; }
+#terminal-surface.blue .drawer entry { border-bottom: 1px solid #a0c9ff; }

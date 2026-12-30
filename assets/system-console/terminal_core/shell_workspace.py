@@ -17,12 +17,13 @@ class Sessions:
         self.armed = False
         self.finding = False
         self.monitor = False
+        self.launching = False
         self.exposed = False
 
     def focus(self, active):
         self.active = bool(active)
         if not self.active:
-            self.armed = self.finding = False
+            self.armed = self.finding = self.launching = False
             if not self.monitor:
                 self.exposed = False
 
@@ -37,7 +38,7 @@ class Sessions:
             self.panes[self.panes.index(self.current)] = index
         self.current = index
         self.armed = self.exposed = True
-        self.finding = False
+        self.finding = self.launching = False
         if self.slots[index] == 'closed':
             self.slots[index] = 'starting'
             return True
@@ -85,7 +86,7 @@ class Sessions:
             self.monitor = False
 
     def accepts(self, index):
-        return (self.active and self.armed and self.exposed and not self.finding
+        return (self.active and self.armed and self.exposed and not self.finding and not self.launching
                 and self.current == index and self.slots[index] == 'running')
 
     def idle(self):
@@ -217,3 +218,24 @@ class Activity:
             if self.unseen & (1 << index):
                 return index
         return None
+
+
+def panel_states(state, unseen):
+    """Expose only four visual states to the desktop notification area."""
+    return tuple('free' if phase == 'closed' else
+                 'unseen' if unseen & (1 << n) else
+                 'selected' if n == state.current else 'open'
+                 for n, phase in enumerate(state.slots))
+
+
+def launcher_items(needle, actions, apps, limit):
+    """Fixed operations and desktop IDs. Never evaluate the search terms."""
+    words = needle.lower().strip().split()
+    choices = []
+    for rank, pairs in enumerate((actions, apps)):
+        for order, (key, title) in enumerate(pairs):
+            name = title.lower()
+            if all(word in name for word in words):
+                prefix = 0 if not words or name.startswith(words[0]) else 1
+                choices.append((prefix, rank, order, key, title))
+    return [(rank, key, title) for _, rank, _, key, title in sorted(choices)[:limit]]

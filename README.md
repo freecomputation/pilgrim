@@ -70,13 +70,15 @@ sources, accounts and saved wallpaper.
 
 The desktop starts in graphite. Choose paper or navy with **theme** in
 desktop-hub. The terminal uses the same colors as GTK, Marco and the panel.
-The freecomputation mark displays CPU, memory and battery readings. An
-activity trace aligns the three shells. Ctrl+Shift+Enter branches in the
-same working directory and Ctrl+Shift+I toggles plain Bash.
+Ctrl+Shift+P brings application search and shell actions into the workspace.
+Ctrl+Shift+G shows the live freecomputation gauge and shell activity.
+Ctrl+Shift+Enter branches in the current directory. Ctrl+Shift+I toggles
+plain Bash. The illustrated background is generated locally.
 
 On first login desktop-hub adds its launcher to an available bottom panel.
 It compacts panels between 33 and 48 pixels to 32 pixels and keeps existing
-applets and other panels. The optional `gir1.2-wnck-3.0` package enables
+applets and other panels. A compatible XEmbed notification area displays
+three shell controls with unseen output markers. The optional `gir1.2-wnck-3.0` package enables
 window reuse and return. In the installed session, `desktop-hub --restore`
 removes managed user changes and disables wallpaper startup for that account.
 Use `exit` in each shell before `desktop-terminal --stop`.

@@ -26,8 +26,8 @@ func (d desktop) active() bool {
 		return false
 	}
 	switch d.gtk {
-	case theme, "'Trinity-black-c25723e12bfe229d'",
-		"'Trinity-white-4a520e651d7bc229'", "'Trinity-blue-d7003a419f1643ee'":
+	case theme, "'Trinity-black-e77cb4412fad2ac5'",
+		"'Trinity-white-adee0e7455e1b628'", "'Trinity-blue-5a21d54f491719b5'":
 		return true
 	default:
 		return false

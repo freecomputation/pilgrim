@@ -22,7 +22,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     for action in ('install', 'preview'):
         modes.add_argument('--' + action, choices=('black', 'white', 'blue'), nargs='?',
-                           const='black', help=action + ' the MATE desktop for this user')
+                           const='blue', help=action + ' the MATE desktop for this user')
     modes.add_argument('--restore', action='store_true', help='restore the previous desktop')
     modes.add_argument('--check', action='store_true', help='inspect the session without changes')
     modes.add_argument('--session', action='store_true', help=argparse.SUPPRESS)
@@ -255,7 +255,7 @@ def main():
         header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         header.get_style_context().add_class('mast')
         bar = Gtk.Box(spacing=6)
-        bar.pack_start(label('desktop-hub', 'identity'), True, True, 0)
+        bar.pack_start(label('trinity    /    desktop-hub', 'identity'), True, True, 0)
 
         def go_back(_button=None):
             if back():
@@ -295,7 +295,7 @@ def main():
         header.pack_start(bar, False, False, 0)
         query = Gtk.Entry()
         query.set_max_length(128)
-        query.set_placeholder_text('application or task    research + write')
+        query.set_placeholder_text('find apps    /    combine tasks with +')
         header.pack_start(query, False, False, 0)
         frame.pack_start(header, False, False, 0)
         pane = Gtk.ScrolledWindow()
