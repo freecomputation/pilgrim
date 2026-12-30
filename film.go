@@ -237,7 +237,8 @@ func (b *canvas) render(t float64, preview, pixelText bool) {
 		b.text(w/2, h*94/100, small, small, label, star, .93)
 		if w >= 370*small && h >= 230 {
 			b.text(small*49, h*94/100, small, small, "ENTER TO SKIP", frost, .92)
-			b.text(w-small*49, h*94/100, small, small, fmt.Sprintf("00:%02d / 00:%02d", int(t), int(duration)), sun, .92)
+			now, total := filmTime(t, preview)
+			b.text(w-small*49, h*94/100, small, small, fmt.Sprintf("%02d:%02d / %02d:%02d", int(now)/60, int(now)%60, int(total)/60, int(total)%60), sun, .92)
 		}
 	}
 	for y := 0; y < h; y++ {
@@ -245,5 +246,16 @@ func (b *canvas) render(t float64, preview, pixelText bool) {
 			b.box(0, y, w, 1, black)
 		}
 	}
-	b.box(0, h-1, int(float64(w)*t/duration), 1, ochre)
+	now, total := filmTime(t, preview)
+	b.box(0, h-1, int(float64(w)*now/total), 1, ochre)
+}
+
+func filmTime(t float64, preview bool) (float64, float64) {
+	if !preview {
+		return t, duration
+	}
+	if t >= rehearsalStart {
+		t += rehearsalMiddle
+	}
+	return t, duration + rehearsalMiddle
 }

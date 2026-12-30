@@ -44,6 +44,9 @@ type term struct {
 	rich, motion, rgb       bool
 	hardware                bool
 	width, height, previous int
+	facts                   measurements
+	mutating                bool
+	details                 bool
 }
 
 func terminal(plain, still bool) *term {
@@ -422,8 +425,16 @@ func (t *term) preview() {
 	}
 	if !t.rich {
 		fmt.Fprintln(t.out, "TRINITY GNU/Linux  /  PILGRIM  /  VISUAL REHEARSAL ONLY")
+		t.rehearsalNotes()
 	}
 	for phase := 0; phase <= len(stages); phase++ {
 		t.panel(phase, true)
 	}
+}
+
+func (t *term) rehearsalNotes() {
+	fmt.Fprintln(t.out, "PREVIEW ONLY  /  No system commands or changes.")
+	fmt.Fprintln(t.out, "The red NOW MUTATING cue marks the first change in an authorized run.")
+	fmt.Fprintln(t.out, "The five Noqed minimums are ASLR 2, hard links 1, symlinks 1, regular files 1 and FIFOs 1.")
+	fmt.Fprintln(t.out, "Pilgrim preserves the original identity link and compares the wallpaper.")
 }

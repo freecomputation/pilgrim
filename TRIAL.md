@@ -21,7 +21,9 @@ commands inside the guest only.
 | Check | Required observation |
 | --- | --- |
 | Origin | `/etc/os-release` is the base-files link to `../usr/lib/os-release`. The trial package and its diversion are absent. The package audit is clean. |
-| Rehearsal | `pilgrim preview` labels every scene. Enter or Ctrl+C restores the terminal. Plain output contains no escapes and no installation claim. |
+| Optional rehearsal | `pilgrim preview` labels every scene. Enter or Ctrl+C restores the terminal. Plain output contains no escapes and no installation claim. |
+| Live graphics | Use a maximized UTF-8 MATE Terminal. A single red cue follows consent and any authentication. No cue on refusal, cancellation or a matching rerun. Resize during a drawing and verify the next result remains readable. |
+| Output | Compare `--details`, `--still` and `--plain`. Diagnostic output must remain visible. A failed check must never produce a success receipt. |
 | Cancellation | Run `pilgrim init --trial` in MATE Terminal and press Enter at confirmation. The original link remains, no package or diversion appears, and there is no administrator prompt. |
 | Noqed | The five kernel readings and verified Noqed report agree. A compliant guest skips repair. Test low readings only in the Go fixtures. Never lower a live setting. |
 | Refusal | On another clean copy, omit the bundle or use different bytes. Expect a hold before authentication or any package or appearance changes. |
@@ -33,8 +35,9 @@ commands inside the guest only.
 | Restart | Power off, start the same guest disk, sign into MATE and repeat verification, preservation and launcher checks. |
 | Recovery | Power off and start from the known-good snapshot. Repeat the origin and appearance checks. |
 
-Verify the six stages in order, INSPECT, NOQED, PACKAGE, INSTALL, DESKTOP
-and VERIFY. A coordinator conflict during repair, source change, missing
+Use the plain transcript to verify the six stages in order, INSPECT,
+NOQED, PACKAGE, INSTALL, DESKTOP and VERIFY. On the animated path, check
+the ordinary package output between the drawings. A coordinator conflict during repair, source change, missing
 value or failed readback must prevent the next change. Test positive repair
 and these failure states using `go test -count=1 -run Noqed ./...`.
 

@@ -61,6 +61,10 @@ func sample(b *canvas, x, y int) tile {
 			m++
 		}
 	}
+	// Preserve solid strokes across boundaries between terminal rows.
+	if mask == 0x1b || mask == 0xe4 {
+		return tile{'▀', mean(a[:4]), mean(a[4:])}
+	}
 	return tile{rune(0x2800) + mask, mean(fg[:n]), mean(bg[:m])}
 }
 
@@ -104,6 +108,7 @@ func ansiColor(buf *bytes.Buffer, c rgb, background, full bool) {
 type theater struct {
 	w, h       int
 	canvas     *canvas
+	outgoing   *canvas
 	tiles, old []tile
 	buf        bytes.Buffer
 	bitmap     bool
@@ -161,21 +166,40 @@ func (p *theater) lettering(t float64, preview bool) {
 }
 func (p *theater) cells(t float64, preview, full bool) []byte {
 	p.canvas.render(t, preview, false)
+	p.sampleCanvas()
+	p.lettering(t, preview)
+	return p.flushCells(full, false)
+}
+
+func (p *theater) sampleCanvas() {
 	for i := range p.tiles {
 		p.tiles[i] = sample(p.canvas, i%p.w, i/p.w)
 	}
-	p.lettering(t, preview)
+}
+func (p *theater) flushCells(full, inline bool) []byte {
 	buf := &p.buf
 	buf.Reset()
 	// Emit dirty runs, never clear the primary screen or scroll history.
 	pen, paper := rgb(1<<24), rgb(1<<24)
-	last := -2
+	last, row := -2, p.h
 	for i, v := range p.tiles {
 		if v == p.old[i] {
 			continue
 		}
 		if last+1 != i || i%p.w == 0 {
-			fmt.Fprintf(buf, "\x1b[%d;%dH", 1+i/p.w, 1+i%p.w)
+			if inline {
+				// Stay inside the rows reserved for this one live stage.
+				y := i / p.w
+				if y < row {
+					fmt.Fprintf(buf, "\x1b[%dF", row-y)
+				} else if y > row {
+					fmt.Fprintf(buf, "\x1b[%dE", y-row)
+				}
+				fmt.Fprintf(buf, "\x1b[%dG", 1+i%p.w)
+				row = y
+			} else {
+				fmt.Fprintf(buf, "\x1b[%d;%dH", 1+i/p.w, 1+i%p.w)
+			}
 		}
 		if v.paper != paper {
 			ansiColor(buf, v.paper, true, full)
@@ -188,6 +212,9 @@ func (p *theater) cells(t float64, preview, full bool) []byte {
 		buf.WriteRune(v.symbol)
 		last = i
 	}
+	if inline && row < p.h {
+		fmt.Fprintf(buf, "\x1b[0m\x1b[%dE", p.h-row)
+	}
 	p.old, p.tiles = p.tiles, p.old
 	return buf.Bytes()
 }
@@ -196,6 +223,9 @@ func (p *theater) cells(t float64, preview, full bool) []byte {
 // shared memory, terminal query, network or global image deletion is needed.
 func (p *theater) kitty(t float64, preview bool) []byte {
 	p.canvas.render(t, preview, true)
+	return p.sendPixels()
+}
+func (p *theater) sendPixels() []byte {
 	var data bytes.Buffer
 	compressor, _ := zlib.NewWriterLevel(&data, zlib.BestSpeed)
 	row := make([]byte, p.canvas.w*3)
@@ -238,6 +268,49 @@ func enterReady() bool {
 	return n > 0
 }
 
+// The rehearsal has a timed middle section. Live installation never
+// consults this clock. It starts each chapter from the corresponding work.
+const rehearsalStart = 10.8
+const rehearsalMiddle = 32.0
+
+func rehearsalAt(seconds float64, m measurements) (drawing, bool) {
+	m.preview = true
+	t := seconds - rehearsalStart
+	if t < 0 || t >= rehearsalMiddle {
+		return drawing{}, false
+	}
+	for phase, span := range [...]float64{4, 5.4, 4.5, 4.5, 3.8, 4} {
+		if phase == 3 {
+			if t < mutationSeconds {
+				return drawing{phase, t, true, m}, true
+			}
+			t -= mutationSeconds
+		}
+		if t < span || phase == len(stages)-1 {
+			return drawing{phase, t, false, m}, true
+		}
+		t -= span
+	}
+	return drawing{}, false
+}
+
+func (p *theater) compose(t float64, preview bool, m measurements) {
+	if preview {
+		if frame, ok := rehearsalAt(t, m); ok {
+			p.drawPlate(frame)
+			return
+		}
+		if t >= rehearsalStart+rehearsalMiddle {
+			t -= rehearsalMiddle
+		}
+	}
+	p.canvas.render(t, preview, p.bitmap)
+	if !p.bitmap {
+		p.sampleCanvas()
+		p.lettering(t, preview)
+	}
+}
+
 func (t *term) film(preview bool, mode string) error {
 	if !t.motion {
 		return nil
@@ -264,6 +337,15 @@ func (t *term) film(preview bool, mode string) error {
 		}
 		io.WriteString(t.out, "\x1b[0m\x1b[?25h\x1b[?1049l")
 	}()
+	var m measurements
+	limit := duration
+	if preview {
+		if t.details {
+			m = example()
+			m.details = true
+		}
+		limit += rehearsalMiddle
+	}
 	start := time.Now()
 	interval := time.Second / 14
 	if bitmap {
@@ -273,17 +355,18 @@ func (t *term) film(preview bool, mode string) error {
 	defer ticker.Stop()
 	for {
 		seconds := time.Since(start).Seconds()
-		if seconds >= duration {
+		if seconds >= limit {
 			return nil
 		}
 		if allowEnter && enterReady() {
 			return nil
 		}
 		var frame []byte
+		p.compose(seconds, preview, m)
 		if bitmap {
-			frame = p.kitty(seconds, preview)
+			frame = p.sendPixels()
 		} else {
-			frame = p.cells(seconds, preview, t.rgb)
+			frame = p.flushCells(t.rgb, false)
 		}
 		if _, err = t.out.Write(frame); err != nil {
 			return err

@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const version = "0.1~trial2+x200.1"
+const version = "0.1~trial2+x200.2"
 
 func run(args []string) int {
 	action := "plan"
@@ -20,6 +20,7 @@ func run(args []string) int {
 	hardware := opts.Bool("x200", false, "check the physical X200 or use its approved release")
 	plain := opts.Bool("plain", false, "plain text, no terminal control sequences")
 	still := opts.Bool("still", false, "color without motion")
+	details := opts.Bool("details", false, "show technical drawings and readings during preview or init")
 	graphics := opts.String("graphics", "auto", "film renderer (auto, cells or kitty)")
 	opts.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage  pilgrim plan [--x200] [options]\n       pilgrim [preview|verify|welcome|version] [options]\n       pilgrim init (--trial | --x200) [options]\n       pilgrim candidate --x200")
@@ -31,11 +32,12 @@ func run(args []string) int {
 		}
 		return 2
 	}
-	if opts.NArg() != 0 || !validTarget(action, *testGuest, *hardware) || (*graphics != "auto" && *graphics != "cells" && *graphics != "kitty") {
+	if opts.NArg() != 0 || !validTarget(action, *testGuest, *hardware) || (*details && action != "init" && action != "preview") || (*graphics != "auto" && *graphics != "cells" && *graphics != "kitty") {
 		opts.Usage()
 		return 2
 	}
 	t := terminal(*plain, *still)
+	t.details = *details
 	switch action {
 	case "candidate":
 		if os.Getuid() == 0 || os.Getuid() != os.Geteuid() {
@@ -74,11 +76,15 @@ func run(args []string) int {
 	case "version":
 		fmt.Println("Trinity GNU/Linux  /  Pilgrim " + version)
 	case "preview":
+		hadMotion := t.motion
 		if err := t.film(true, *graphics); err != nil {
 			fmt.Fprintln(os.Stderr, "Cannot draw the film on this terminal.")
 			return 1
 		}
 		t.motion = false
+		if !hadMotion && t.rich {
+			t.rehearsalNotes()
+		}
 		t.preview()
 	case "plan":
 		guest := trialGuest()

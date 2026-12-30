@@ -127,6 +127,9 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 		fmt.Fprintln(t.out, "Trinity is already installed and verified. No changes made.")
 		return false, nil
 	}
+	if t.facts.count > 0 {
+		t.showPlan()
+	}
 	fmt.Fprintln(t.out, "\nPhysical ThinkPad X200  /  installed Ecne desktop")
 	if p.state != installed {
 		fmt.Fprintln(t.out, "Preserve the Trisquel identity link and install the signed Trinity workstation package with sudo.")
@@ -150,25 +153,22 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 		}
 		return p.recheck(now, state)
 	}
-	t.panel(0, false)
-	if err := check(p.state); err != nil {
+	t.stageStart(0)
+	if err := t.follow(1, func() error { return check(p.state) }); err != nil {
 		return false, err
 	}
-	t.panel(1, false)
-	t.previous = 0
-	t.say(okLevel, "Noqed", "Installed reference and all five settings verified. No policy change.")
 	if p.state != installed {
-		t.panel(2, false)
-		t.previous = 0
+		t.stageStart(2)
 		t.say(note, "Package", "Using the signed package checked against the local rebuild.")
 		if ops.sudo("-v") != nil {
 			return false, errors.New("authorization failed. No conversion started")
 		}
-		t.panel(3, false)
-		t.previous = 0
+		t.mutation(3)
+		t.stageStart(3)
 		expected := p.state
 		call := func(exe string, args ...string) error {
-			if err := check(expected); err != nil {
+			t.facts.state = expected
+			if err := t.quiet(3, func() error { return check(expected) }); err != nil {
 				return err
 			}
 			if err := ops.sudo(append([]string{"-n", "--", exe}, args...)...); err != nil {
@@ -177,27 +177,35 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 			expected++
 			return nil
 		}
-		if err := register(call, p.state, kitDeb); err != nil {
+		if err := register(t.packageSteps(call), p.state, kitDeb); err != nil {
 			return false, err
 		}
+	} else {
+		t.say(okLevel, "03-04/06", "Reusing the verified package. No build or reinstall.")
+	}
+	if !p.appearance.active() {
+		t.mutation(4)
 	}
 	if err := check(installed); err != nil {
 		return false, err
 	}
-	t.panel(4, false)
-	if err := activate(ops.settings, p.appearance); err != nil {
+	if p.state != installed {
+		t.say(okLevel, stages[3], t.evidence(3))
+	}
+	if err := t.follow(4, func() error { return activate(ops.settings, p.appearance) }); err != nil {
 		return false, err
 	}
-	t.panel(5, false)
-	now, err := ops.inspect()
-	if err != nil {
-		return false, err
-	}
-	p.appearance.gtk, p.appearance.icons, p.appearance.windows = theme, theme, theme
-	if err := p.recheck(now, installed); err != nil {
-		return false, err
-	}
-	if err := verifyDesktop(ops.settings, &p.appearance); err != nil {
+	if err := t.follow(5, func() error {
+		now, err := ops.inspect()
+		if err != nil {
+			return err
+		}
+		p.appearance.gtk, p.appearance.icons, p.appearance.windows = theme, theme, theme
+		if err := p.recheck(now, installed); err != nil {
+			return err
+		}
+		return verifyDesktop(ops.settings, &p.appearance)
+	}); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -211,7 +219,14 @@ func x200(t *term, graphics string, install bool) int {
 		return 1
 	}
 	fmt.Fprintln(t.out, "PILGRIM  /  TRINITY GNU/Linux  /  PHYSICAL X200")
-	checks, plan := x200Readiness(files)
+	var checks report
+	var plan x200Plan
+	if install {
+		t.facts.hardware = true
+		t.quiet(0, func() error { checks, plan = x200Readiness(files); return nil })
+	} else {
+		checks, plan = x200Readiness(files)
+	}
 	displayReport(t, checks)
 	if !install {
 		fmt.Fprintln(t.out, "Read-only assessment. No files or settings changed.")
@@ -230,14 +245,17 @@ func x200(t *term, graphics string, install bool) int {
 		t.say(hold, "X200", "Use the verified kit executable in the local MATE terminal.")
 		return 1
 	}
-	if err := files.matchesRelease(plan.digest); err != nil {
+	t.facts = measured(files, plan.profile, plan.appearance, plan.state, true)
+	t.facts.kit = fmt.Sprintf("%X", plan.digest[:8])
+	if err := t.quiet(2, func() error { return files.matchesRelease(plan.digest) }); err != nil {
 		t.say(hold, "Package", err.Error())
 		return 1
 	}
+	var held report
 	inspect := func() (x200Plan, error) {
 		again, now := x200Readiness(files)
 		if again.blocked() {
-			displayReport(t, again)
+			held = again
 			return x200Plan{}, errChanged
 		}
 		// Only after the release, session and decision have been checked.
@@ -250,6 +268,9 @@ func x200(t *term, graphics string, install bool) int {
 	}
 	changed, err := plan.convert(t, os.Stdin, x200Actions{inspect, systemSudo, setting})
 	if err != nil {
+		if len(held) > 0 {
+			displayReport(t, held)
+		}
 		t.say(hold, "X200", err.Error())
 		t.say(note, "Recovery", "Check the installed state and the approved RECOVERY.md before retrying.")
 		return 1

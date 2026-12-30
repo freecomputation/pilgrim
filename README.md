@@ -47,11 +47,38 @@ shortfalls for this boot, provided its coordinator is inactive. A changed
 plan, weaker setting, failed repair or inconsistent report stops the trial.
 After restart `pilgrim verify` checks the live values without the kit.
 
-## Watch the rehearsal
+## The live conversion
 
-Maximize a UTF-8 terminal and run `./build/pilgrim preview`. The 32-second film follows Psalm 119:105 (KJV), a sunrise, and the drawing of the Trinity seal. Press Enter to skip. The rehearsal is always labeled. Use `--still` for the static panel or `--plain` for an ASCII transcript. Setting `TRINITY_REDUCE_MOTION=1` disables animation. Redirection, `NO_COLOR`, non-UTF-8 locales and dumb terminals select plain output.
+Maximize a UTF-8 terminal before starting. Rehearsal is optional.
+The default presentation follows the work in six illustrated chapters.
+Use `--details` on `init` for a closer view of the approved runtime
+readings, package measurements and checks. Both views keep the plan,
+consent, warnings, system password prompt and package output visible.
+The installer records no terminal session or desktop image.
 
-The default renderer draws to the size of the terminal in Unicode cells. It uses true color when advertised and the indexed palette otherwise. A direct Kitty terminal can show individual pixels using the [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Use `--graphics cells` to force the portable renderer. Reserve `--graphics kitty` for a terminal that supports direct RGB transmission. Pilgrim does not send terminal queries or point a terminal at local files.
+**Motion notice** • The first change is announced with one red pulse,
+brief horizontal distortion and a liquid transition. Use `--still` for
+static color, `--plain` for ASCII or `TRINITY_REDUCE_MOTION=1` to disable
+motion. Redirection, `NO_COLOR`, a non-UTF-8 locale or a basic terminal
+select plain output. A cancellation or matching rerun skips the cue.
+After approval, a final recheck can still stop the operation.
+
+The installer advances when each operation returns. A display resize
+ends the current drawing and leaves the checks running. Only successful
+verification leads to the closing film and restart instructions.
+Press Enter to skip the film. Never enter a password into the artwork.
+
+For a read-only rehearsal, `./build/pilgrim preview` shows the complete
+64-second sequence with a persistent label. `preview --details` shows
+reference minimums and measurements of the local build. The rehearsal
+does not inspect an installation or authorize any system changes.
+
+The live drawings use Unicode cells, true color when advertised and the
+indexed palette otherwise. The rehearsal and closing film also support
+the [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
+Use `--graphics cells` to force the portable film renderer. Reserve
+`--graphics kitty` for a terminal that supports direct RGB transmission.
+Pilgrim does not send terminal queries or point a terminal at local files.
 
 ## Test a guest conversion
 

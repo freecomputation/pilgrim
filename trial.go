@@ -71,6 +71,8 @@ func trial(t *term, graphics string) error {
 		fmt.Fprintln(t.out, "Trinity is already installed and verified. No changes made.")
 		return nil
 	}
+	t.facts = measured(files, profile, before, state, false)
+	t.showPlan()
 	fmt.Fprintln(t.out, "\nOnly continue on a disposable guest with a clean snapshot.")
 	if profile.values.pending() > 0 {
 		fmt.Fprintln(t.out, "Noqed will use sudo to raise the listed settings for this boot.")
@@ -107,17 +109,25 @@ func trial(t *term, graphics string) error {
 			return errors.New("guest authorization failed. No conversion started")
 		}
 	}
-	t.panel(0, false)
-	if !trialGuest() || !mateSession() {
-		return errors.New("the session changed. Start again")
+	var recheck report
+	if err := t.follow(0, func() error {
+		if !trialGuest() || !mateSession() {
+			return errors.New("the session changed. Start again")
+		}
+		recheck = inspect()
+		if recheck.blocked() {
+			return errors.New("a new hold was found")
+		}
+		return nil
+	}); err != nil {
+		if recheck.blocked() {
+			displayReport(t, recheck)
+		}
+		return err
 	}
-	if recheck := inspect(); recheck.blocked() {
-		displayReport(t, recheck)
-		return errors.New("a new hold was found")
-	}
-	t.panel(1, false)
-	t.previous = 0
 	if profile.values.pending() != 0 {
+		t.stageStart(1)
+		t.mutation(1)
 		// Before a runtime repair, recheck the target that was approved.
 		current, err := files.state()
 		if err != nil {
@@ -128,11 +138,19 @@ func trial(t *term, graphics string) error {
 			return errors.New("the guest changed during confirmation. Review the plan again")
 		}
 		t.say(note, "Noqed", "Raising the listed runtime settings for this boot.")
-	}
-	if err := profile.prepare(guestProfile, func(string) error { return profile.applyNoqed(coordinatorStatus, checkRepairTarget, administer) }); err != nil {
+		if err := profile.prepare(guestProfile, func(string) error {
+			return profile.applyNoqed(coordinatorStatus, checkRepairTarget, administer)
+		}); err != nil {
+			return err
+		}
+		t.say(okLevel, "Noqed", t.evidence(1))
+	} else if err := t.follow(1, func() error {
+		// A changed profile always stops here. This renderer only
+		// accompanies the read-only branch, never a repair command.
+		return profile.prepare(guestProfile, func(string) error { return errNoqedDrift })
+	}); err != nil {
 		return err
 	}
-	t.say(okLevel, "Noqed", "All five runtime settings verified before conversion.")
 	check := func() (installState, error) {
 		current, err := files.state()
 		if err != nil {
@@ -150,19 +168,23 @@ func trial(t *term, graphics string) error {
 		if err := profile.verify(guestProfile); err != nil {
 			return err
 		}
+		t.say(okLevel, stages[3], t.evidence(3))
 	}
-	t.panel(4, false)
-	if err := activate(setting, before); err != nil {
+	if !before.active() {
+		t.mutation(4)
+	}
+	if err := t.follow(4, func() error { return activate(setting, before) }); err != nil {
 		return err
 	}
-	t.panel(5, false)
-	if err := files.verifySystem(); err != nil {
-		return err
-	}
-	if err := profile.verify(guestProfile); err != nil {
-		return err
-	}
-	if err := verifyDesktop(setting, &before); err != nil {
+	if err := t.follow(5, func() error {
+		if err := files.verifySystem(); err != nil {
+			return err
+		}
+		if err := profile.verify(guestProfile); err != nil {
+			return err
+		}
+		return verifyDesktop(setting, &before)
+	}); err != nil {
 		return err
 	}
 
@@ -186,19 +208,35 @@ func finish(t *term, graphics string) {
 func (files payload) install(t *term, state installState, check func() (installState, error), admin adminCommand) error {
 	deb := ""
 	if state != installed {
-		t.panel(2, false)
 		dir, err := os.MkdirTemp("/tmp", "pilgrim-")
 		if err != nil {
 			return errors.New("cannot create a private package staging directory")
 		}
 		defer os.RemoveAll(dir)
-		deb, err = files.build(dir)
-		if err != nil {
-			return errors.New("cannot assemble the offline workstation package")
+		if err := t.follow(2, func() error {
+			var buildErr error
+			deb, buildErr = files.build(dir)
+			if buildErr != nil {
+				return errors.New("cannot assemble the offline workstation package")
+			}
+			return nil
+		}); err != nil {
+			return err
 		}
-		t.panel(3, false)
+		t.mutation(3)
+		t.stageStart(3)
 	}
-	current, err := check()
+	var current installState
+	var err error
+	if state == installed {
+		current, err = check()
+	} else {
+		err = t.quiet(3, func() error {
+			var e error
+			current, e = check()
+			return e
+		})
+	}
 	if err != nil {
 		return err
 	}
@@ -210,7 +248,7 @@ func (files payload) install(t *term, state installState, check func() (installS
 		t.say(okLevel, "03-04/06", "Reusing the verified package. No build or reinstall.")
 		return nil
 	}
-	return register(admin, state, deb)
+	return register(t.packageSteps(admin), state, deb)
 }
 
 func verify(t *term) error {
