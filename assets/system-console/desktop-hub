@@ -11,6 +11,8 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parent / 'lib/trinity/desktop-hub' if HERE.name == 'bin' else HERE / 'desktop'
 sys.path.insert(0, str(CORE))
+TERMINAL = CORE.parent / ('desktop-terminal' if HERE.name == 'bin' else 'terminal_core')
+sys.path.insert(0, str(TERMINAL))
 
 from workspace_planner import TASKS, TOOLS, ReturnStack, describe, dispatch, match
 from workspace_planner import task_request, window_index, window_plan, workspace

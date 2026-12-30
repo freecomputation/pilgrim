@@ -70,6 +70,8 @@ sources, accounts and saved wallpaper.
 
 The desktop starts in graphite. Choose paper or navy with **theme** in
 desktop-hub. The terminal uses the same colors as GTK, Marco and the panel.
+Writable color settings on the default MATE Terminal profile follow that
+choice. Other profiles, commands, fonts and key bindings stay unchanged.
 Ctrl+Shift+P brings application search and shell actions into the workspace.
 Ctrl+Shift+G shows the live freecomputation gauge and shell activity.
 Ctrl+Shift+Enter branches in the current directory. Ctrl+Shift+I toggles

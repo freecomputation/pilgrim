@@ -33,6 +33,8 @@ RUNTIME = PROGRAMS + (
 ) + tuple('desktop/theme/' + name for name in THEME_FILES) + (
     'desktop/theme/icons.theme',
 ) + tuple('desktop/theme/icons/' + name for name in ICONS)
+TERMINAL_KEYS = ('foreground-color', 'background-color', 'palette',
+                 'bold-color-same-as-fg', 'use-theme-colors')
 PANEL_ID = 'trinity-desktop-hub'
 LINKS = ('desktop-hub.desktop', 'desktop-terminal.desktop', 'desktop-session.desktop')
 
@@ -156,6 +158,9 @@ def prepare_theme(data, core, selected, check_only=False):
 def change(setting, key, value):
     if value is None:
         setting.reset(key)
+    elif type(value) is bool:
+        if not setting.set_boolean(key, value):
+            raise ValueError('MATE declined ' + key)
     elif type(value) is int:
         if not setting.set_int(key, value):
             raise ValueError('MATE declined the panel size')
@@ -218,6 +223,23 @@ class Profile:
         self.interface = self.settings('org.mate.interface')
         self.keys = {'gtk': (self.interface, 'gtk-theme'), 'icons': (self.interface, 'icon-theme'),
                      'windows': (self.settings('org.mate.Marco.general'), 'theme')}
+        self.default_terminal = None
+        source = self.gio.SettingsSchemaSource.get_default()
+        schema = source.lookup('org.mate.terminal.profile', True)
+        if (schema and source.lookup('org.mate.terminal.global', True)
+                and all(schema.has_key(key) for key in TERMINAL_KEYS)):
+            terminal = self.settings('org.mate.terminal.global')
+            primary = terminal.get_string('default-profile')
+            # Register all extant profiles for rollback, touch only the default.
+            for token in terminal.get_strv('profile-list'):
+                if not re.fullmatch(r'[a-zA-Z0-9_.-]+', token) or token in ('.', '..'):
+                    continue
+                path = '/org/mate/terminal/profiles/' + token + '/'
+                profile = self.settings('org.mate.terminal.profile', path)
+                for key in TERMINAL_KEYS:
+                    self.keys['terminal/' + token + '/' + key] = (profile, key)
+                if token == primary:
+                    self.default_terminal = token
         self.panels = {}
         for panel_id in self.general.get_strv('toplevel-id-list'):
             if not re.fullmatch(r'[a-zA-Z0-9_-]+', panel_id):
@@ -276,6 +298,23 @@ class Profile:
                 wanted[name] = 'none'
         return wanted
 
+    def terminal_changes(self, selected):
+        if self.default_terminal is None:
+            return {}
+        from shell_workspace import INK, PAPER, ansi_colors
+        prefix = 'terminal/' + self.default_terminal + '/'
+        values = (INK[selected], PAPER[selected], ':'.join(ansi_colors(selected)), True, False)
+        wanted = {}
+        for key, value in zip(TERMINAL_KEYS, values):
+            setting, key = self.keys[prefix + key]
+            if not setting.is_writable(key):
+                return {}
+            wanted[prefix + key] = value
+        return wanted
+
+    def workspace_changes(self, selected):
+        return {**self.panel_changes(), **self.terminal_changes(selected)}
+
     def stage(self, wanted):
         edits = modifications(self.keys, wanted)
         self.state['trial'] = edits
@@ -317,7 +356,7 @@ class Profile:
 
     def appearance(self, selected):
         name = prepare_theme(self.data, self.core, selected)
-        self.stage(dict(self.panel_changes(), gtk=name, icons=name, windows=name))
+        self.stage(dict(self.workspace_changes(selected), gtk=name, icons=name, windows=name))
 
     def try_launcher(self):
         if self.bottom is None or 'launcher' in self.state:
@@ -526,11 +565,7 @@ def confirm_theme(window, here, core):
 
 def preview_session(profile, selected):
     """Try the real shell and panel together. Expiry never kills a PTY."""
-    import sys
     from gi.repository import Gdk, Gio, GLib, Gtk
-    root = profile.core.parent / ('desktop-terminal' if profile.here.name == 'bin'
-                                  else 'terminal_core')
-    sys.path.insert(0, str(root))
     try:
         from desktop_surface import Surface, label
     except (ImportError, ValueError) as error:
@@ -608,6 +643,10 @@ def command(args, here, core):
             for name in TONES:
                 prepare_theme(profile.data, core, name, check_only=True)
             print('OK    GTK, Marco and icon sources    black / white / blue')
+            if profile.terminal_changes('blue'):
+                print('OK    default MATE Terminal palette')
+            else:
+                print('NOTE  No writable default MATE Terminal palette. Desktop shells still work.')
             if profile.bottom is not None:
                 size = profile.panels[profile.bottom].get_int('size')
                 wanted = profile.panel_changes()
@@ -653,7 +692,8 @@ def command(args, here, core):
             if profile.state.get('disabled'):
                 return 0
             if not profile.state.get('joined'):
-                profile.stage(profile.panel_changes())
+                selected = variant(profile.interface.get_string('gtk-theme'))
+                profile.stage(profile.workspace_changes(selected))
                 profile.join(Path('/usr/share/applications/desktop-hub.desktop'))
     except (OSError, ValueError, GLib.Error) as error:
         if not args.session:

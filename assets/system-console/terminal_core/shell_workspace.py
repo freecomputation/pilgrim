@@ -5,6 +5,27 @@ THEMES = ('black', 'white', 'blue')
 INTERVAL = 2
 SAMPLES = 60
 
+PAPER = {'black': '#10171e', 'white': '#f0f4f4', 'blue': '#111526'}
+INK = {'black': '#d9e6e9', 'white': '#203147', 'blue': '#e0e4fa'}
+MUTED = {'black': '#a4bac3', 'white': '#3e5566', 'blue': '#aeb8da'}
+ACCENT = {'black': '#86dfcb', 'white': '#1a5b80', 'blue': '#a0c9ff'}
+MINT = {'black': '#8ed8cd', 'white': '#22654c', 'blue': '#8aebcf'}
+AMBER = {'black': '#e5bd83', 'white': '#854d19', 'blue': '#ffb496'}
+SELECT = {'black': '#234956', 'white': '#bedae7', 'blue': '#32446d'}
+
+
+def ansi_colors(theme):
+    """Keep desktop VTE and MATE Terminal on exactly the same ANSI indexes."""
+    # Preserve the distinction between ANSI colors on either polarity.
+    if theme == 'white':
+        palette = ('#17242c #913c43 #25654c #805114 #1a5b80 #754f7c #166466 #46596c '
+                   '#556b78 #a83842 #24644c #7c521e #235c7e #714778 #1d6567 #f0f4f4')
+    else:
+        palette = ('#10171e #f297a7 #92dbbd #f0bf8b %s #c7a2ed #73d7dc #c9d9de '
+                   '#91a4ad #ffaeb6 #a4ecd7 #f9d390 #91cfff #d7aeff #96e5e4 #edf0ff'
+                   % ACCENT[theme])
+    return palette.split()
+
 
 class Sessions:
     """An explicit click or shortcut can connect one keyboard to one shell."""

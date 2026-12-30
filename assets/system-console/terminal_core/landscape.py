@@ -172,3 +172,14 @@ def landscape(theme, width, height):
     return ('<g stroke="none" transform="translate(%.4f %.4f) scale(%.6f)">%s</g>' %
             ((width - 1280 * scale) * 0.835, (height - 800 * scale) * 0.45,
              scale, artwork(theme)))
+
+
+def wallpaper_svg(theme='blue'):
+    """A standalone 1280 by 800 copy of the artwork, without any session data."""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" '
+            'width="1280" height="800">\n<title>Trinity ridge observatory</title>\n'
+            + artwork(theme).replace('/>', '/>\n') + '</svg>\n')
+
+
+if __name__ == '__main__':
+    print(wallpaper_svg(), end='')

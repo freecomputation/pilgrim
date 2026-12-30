@@ -30,7 +30,7 @@
       "source": "console_core/catalog.json",
       "path": "usr/lib/trinity/system-console/catalog.json",
       "mode": "0644",
-      "sha256": "0845a24384ece5ebe6be065297b51a758b4f0c3acb30bceb61e91f87821081d8"
+      "sha256": "554aba89b93b7f60a2fd6795b9c9036d512c69a68a11bd006e4a36fe0457923b"
     },
     {
       "source": "console_core/decision_engine.py",
@@ -132,13 +132,13 @@
       "source": "terminal_core/desktop_surface.py",
       "path": "usr/lib/trinity/desktop-terminal/desktop_surface.py",
       "mode": "0644",
-      "sha256": "30333ea43bf0a9f6f209cb6cab9ef84c0546791dba62d962d53361a84cd84414"
+      "sha256": "523b70270c92b63f3d1858640651182b5a092db68880ac781df6ea85f68208f2"
     },
     {
       "source": "terminal_core/shell_workspace.py",
       "path": "usr/lib/trinity/desktop-terminal/shell_workspace.py",
       "mode": "0644",
-      "sha256": "2ca8d9de5135b2824b7758b3a61de1ce2f82b0105b4e0848990f45fd01ffb27b"
+      "sha256": "5f4c3a4e10417a8f550693c35d9021cf5332c00f6d9b404f3f18955c3b9c8480"
     },
     {
       "source": "terminal_core/surface.css",
@@ -150,7 +150,7 @@
       "source": "desktop-hub",
       "path": "usr/bin/desktop-hub",
       "mode": "0755",
-      "sha256": "73be77bc601fb21dd4dcb12bbcca7c460585c0d4f3618977185768ed2abd440b"
+      "sha256": "c6bcbcb790fb008fb0adfe6525c8fe628e1bcc96a1f5e3535a9c26508f5c58f2"
     },
     {
       "source": "desktop/desktop-hub.desktop",
@@ -186,7 +186,7 @@
       "source": "desktop/desktop_profile.py",
       "path": "usr/lib/trinity/desktop-hub/desktop_profile.py",
       "mode": "0644",
-      "sha256": "99e81b2d3b39b9688f9e191038f4a7fcc18e841990c02eb2e609c3662a3907b9"
+      "sha256": "2fcfdb4ba3233c291160df69613c2d23860f7b25103f5b41c59452c959c5d379"
     },
     {
       "source": "terminal_core/desktop.bash",
@@ -198,7 +198,7 @@
       "source": "terminal_core/landscape.py",
       "path": "usr/lib/trinity/desktop-terminal/landscape.py",
       "mode": "0644",
-      "sha256": "10cc8e39c637961c713a7afd5a1512417b8bca1c3aba0677dc24788965369a8e"
+      "sha256": "86be155f2c401e2093ac2a95afaa0d71bfbf125f21b3147916192595dc8c458e"
     }
   ]
 }

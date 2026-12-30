@@ -46,7 +46,7 @@
     ]
   },
   "workstation-installer": {
-    "preview": "0.1~trial2+x200.8",
+    "preview": "0.1~trial2+x200.9",
     "interface": "init"
   },
   "security-guardian": {
@@ -56,7 +56,7 @@
     "sha256": "99cf3827da424e333154429d428c395e5dc62f7cd36f82975fe9536b6848da81"
   },
   "desktop-terminal": {
-    "revision": "454a01200aaa251ef36bb8c7a629647010239d16c7e99ada6a110413fd704603",
+    "revision": "78da99235b77d679636803fa7332cad7e4a1e84c837cf776bf9340ea3eb204af",
     "inputs": [
       {
         "file": "desktop-terminal",
@@ -68,11 +68,11 @@
       },
       {
         "file": "terminal_core/desktop_surface.py",
-        "sha256": "30333ea43bf0a9f6f209cb6cab9ef84c0546791dba62d962d53361a84cd84414"
+        "sha256": "523b70270c92b63f3d1858640651182b5a092db68880ac781df6ea85f68208f2"
       },
       {
         "file": "terminal_core/shell_workspace.py",
-        "sha256": "2ca8d9de5135b2824b7758b3a61de1ce2f82b0105b4e0848990f45fd01ffb27b"
+        "sha256": "5f4c3a4e10417a8f550693c35d9021cf5332c00f6d9b404f3f18955c3b9c8480"
       },
       {
         "file": "terminal_core/surface.css",
@@ -84,7 +84,7 @@
       },
       {
         "file": "terminal_core/landscape.py",
-        "sha256": "10cc8e39c637961c713a7afd5a1512417b8bca1c3aba0677dc24788965369a8e"
+        "sha256": "86be155f2c401e2093ac2a95afaa0d71bfbf125f21b3147916192595dc8c458e"
       }
     ]
   }

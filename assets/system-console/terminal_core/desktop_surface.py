@@ -15,19 +15,13 @@ gi.require_version('Vte', '2.91')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, Vte
 
 from landscape import landscape
-from shell_workspace import launcher_items, panel_states
+from shell_workspace import ACCENT, AMBER, INK, MINT, MUTED, PAPER, SELECT
+from shell_workspace import ansi_colors, launcher_items, panel_states
 from shell_workspace import Activity, INTERVAL, SAMPLES, SLOTS, THEMES, Readings, Sessions, desktop_theme, tick_marks
 
 STYLE = Path(__file__).with_name('surface.css')
 APP_ID = 'org.freecomputation.Trinity.DesktopTerminal'
 PCRE2_MULTILINE = 0x00000400
-PAPER = {'black': '#10171e', 'white': '#f0f4f4', 'blue': '#111526'}
-INK = {'black': '#d9e6e9', 'white': '#203147', 'blue': '#e0e4fa'}
-MUTED = {'black': '#a4bac3', 'white': '#3e5566', 'blue': '#aeb8da'}
-ACCENT = {'black': '#86dfcb', 'white': '#1a5b80', 'blue': '#a0c9ff'}
-MINT = {'black': '#8ed8cd', 'white': '#22654c', 'blue': '#8aebcf'}
-AMBER = {'black': '#e5bd83', 'white': '#854d19', 'blue': '#ffb496'}
-SELECT = {'black': '#234956', 'white': '#bedae7', 'blue': '#32446d'}
 
 
 def check_style():
@@ -794,16 +788,8 @@ class Surface:
                 self.rules[i].draw()
 
     def set_colors(self, terminal):
-        # Preserve the distinction between ANSI colors on either polarity.
-        if self.theme == 'white':
-            palette = ('#17242c #913c43 #25654c #805114 #1a5b80 #754f7c #166466 #b1bfc6 '
-                       '#556b78 #a83842 #24644c #7c521e #235c7e #714778 #1d6567 #f0f4f4')
-        else:
-            palette = ('#10171e #f297a7 #92dbbd #f0bf8b %s #c7a2ed #73d7dc #c9d9de '
-                       '#91a4ad #ffaeb6 #a4ecd7 #f9d390 #91cfff #d7aeff #96e5e4 #edf0ff'
-                       % ACCENT[self.theme])
         ink, paper = color(INK[self.theme]), color(PAPER[self.theme])
-        terminal.set_colors(ink, paper, [color(value) for value in palette.split()])
+        terminal.set_colors(ink, paper, [color(value) for value in ansi_colors(self.theme)])
         terminal.set_color_cursor(color(MINT[self.theme]))
         terminal.set_color_cursor_foreground(paper)
         terminal.set_color_highlight(color(SELECT[self.theme]))
