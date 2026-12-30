@@ -1,0 +1,8 @@
+/build/
+/pilgrim
+*.test
+*.out
+*.deb
+*.log
+.env
+.env.*
