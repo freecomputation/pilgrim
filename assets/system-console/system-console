@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(CORE))
 
 from decision_engine import MESSAGES
-from rehearsal import CASES, simulate
+from rehearsal import CASES, DEFAULT_CASE, simulate
 from wires import WIRES, injection
 
 
@@ -92,12 +92,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command')
     lab = sub.add_parser('simulate', help='rehearse without reading or changing the host')
-    lab.add_argument('case', choices=list(CASES) + ['all'], nargs='?', default='conversion')
+    lab.add_argument('case', choices=list(CASES) + ['all'], nargs='?', default=DEFAULT_CASE)
     lab.add_argument('--wire', choices=WIRES)
     lab.add_argument('--at', type=int, help='one-based instruction number')
     lab.add_argument('--value', help='disconnected, stale or a value accepted by that wire')
     lab.add_argument('--duration', type=int, help='how many instructions the change lasts')
-    patch = sub.add_parser('security-patcher', help='review Ecne security candidates')
+    patch = sub.add_parser('security-patcher', allow_abbrev=False, help='review Ecne security candidates')
     patch.add_argument('--open', action='store_true', help='open the graphical distribution updater')
     status = sub.add_parser('status', help='inspect current system observations')
     releases = sub.add_parser('release-monitor', help='explicit online check of public release metadata')

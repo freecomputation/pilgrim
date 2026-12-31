@@ -1,19 +1,21 @@
 {
   "format": 1,
   "system-kernel": {
-    "revision": "ec18e783984c5225c4e86c6be6763bfbba7fc3b52570764592331d46b2512b29",
+    "revision": "4656de002bbe8931f8ec77d42eb0921faf388216be3520ea64bca0fc59152ad4",
     "control": "GNU Linux-libre",
     "reference": "6.8.0-155.155trisquel39",
     "release": "6.8.0-155-generic",
     "first_version": "0.1",
-    "candidate": null
+    "candidate": null,
+    "study_target": "7.4-gnu",
+    "verified_archive": null
   },
   "system-coordinator": {
-    "revision": "d30c6fea896ef82a66456edda8833d359f7bdf022570b0b5a9c6061c114ffb23",
+    "revision": "e6f777aa9cfeecc1ae91219bfdffc2a614160b37fdd556ac0ab8a32f206213d5",
     "inputs": [
       {
         "file": "decision_engine.py",
-        "sha256": "59bf5f80f84978b7bfac584d6a7c0c8f2e25d4cdab90df01bee1ad52993f2a64"
+        "sha256": "b7fe7e57f5ed9d71d23e549e57665ce802d32d1ccab0923d4108c50a8bb4eda9"
       },
       {
         "file": "event_matrix.py",
@@ -25,7 +27,7 @@
       },
       {
         "file": "coordinator.py",
-        "sha256": "0097510f5ca019dab9a26778ad120cb7192c0c55005dbfcf54d4a96eacda86e9"
+        "sha256": "e893c141bb98173819d7a62025ff5757bcaf7bd39b18a0f4526daa6098d204f3"
       },
       {
         "file": "records.py",
@@ -46,7 +48,7 @@
     ]
   },
   "workstation-installer": {
-    "preview": "0.1~trial2+x200.10",
+    "preview": "0.1~trial2+x200.11",
     "interface": "init"
   },
   "security-guardian": {

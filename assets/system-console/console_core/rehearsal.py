@@ -4,7 +4,15 @@ from decision_engine import DecisionEngine, MESSAGES
 from wires import BLOCKS, GOOD, WIRES, connections, injection, read
 
 WARNING = 'Make sure you have backed up your files'
+DEFAULT_CASE = 'backend'
+BACKEND_CASES = {
+    'backend': ('Trinity background session', 'ready'),
+    'suspend': ('Refresh after sleep', 'ready'),
+    'history-repair': ('Recover private history', 'repaired'),
+    'history-hold': ('Preserve an earlier quarantine', 'held'),
+}
 CASES = {
+    **BACKEND_CASES,
     'conversion': ('Ecne to Trinity', 'verified'),
     'cancel': ('Cancel before changes', 'cancelled'),
     'no-backup': ('Recovery unavailable', 'held'),
@@ -26,7 +34,7 @@ INITIAL = {
     'system': 'Trisquel', 'desktop': 'MATE', 'package': 'absent',
     'fallback': 'Linux-libre', 'default': 'Linux-libre', 'running': 'Linux-libre',
     'files': 'preserved', 'patch': 'pending', 'release': 'original',
-    'recovery': 'unchecked', 'consent': 'pending',
+    'recovery': 'unchecked', 'consent': 'pending', 'history': 'intact',
 }
 
 
@@ -48,13 +56,13 @@ class Lab:
         self.attempts = 0
         self.outcome = 'running'
 
-    def step(self, block, operation, changes=None, gate=False, reason='', kind='read'):
+    def step(self, block, operation, changes=None, gate=False, reason='', kind='read', resumed=False):
         if block not in BLOCKS or len(self.steps) >= 512:
             raise ValueError('unexpected operation')
         index = len(self.steps)
         now = index * 5
         facts, health = read(self.facts, self.boot, now, index, self.edit)
-        choice, event = self.engine.step(facts, self.boot, now, now + 10)
+        choice, event = self.engine.step(facts, self.boot, now, now + 10, resumed=resumed)
         blocked = gate and choice['optional_work'] != 'allow'
         diff = {}
         if changes and not blocked:
@@ -80,6 +88,32 @@ class Lab:
     def stop(self, outcome):
         self.outcome = outcome
         raise Stop()
+
+    def backend(self):
+        """The normal control path models an existing login on the vendor system."""
+        self.facts['system'] = 'running'
+        self.step('system-coordinator', 'Start the account service in the current login')
+        self.step('event-matrix', 'Collect six current readings on the running kernel')
+        self.step('security-guardian', 'Read the independent service assessment')
+        if self.case == 'suspend':
+            self.step('system-coordinator', 'Pause for sleep', kind='wait')
+            self.step('event-matrix', 'Discard observations from before sleep', resumed=True)
+            self.step('decision-engine', 'Confirm fresh conditions after wake')
+        if self.case in ('history-repair', 'history-hold'):
+            self.step('self-repair', 'Detect an unreadable history', {'history': 'damaged'})
+            if self.case == 'history-hold':
+                self.step('self-repair', 'Preserve both damaged records', kind='hold',
+                          reason='A quarantine already exists. Do not replace it.')
+                self.stop('held')
+            self.step('self-repair', 'Validate the private previous generation and writer lock')
+            self.attempts += 1
+            self.step('self-repair', 'Keep the damaged file and restore the previous generation',
+                      {'history': 'restored'}, kind='repair')
+            self.step('self-repair', 'Read back and compare the recovered history', kind='verify')
+        self.step('decision-engine', 'Evaluate optional work from current readings alone')
+        self.step('security-patcher', 'Rehearse a requested cached package review', gate=True)
+        self.step('system-coordinator', 'Continue the same Trisquel session', gate=True, kind='verify')
+        self.stop('repaired' if self.attempts else 'ready')
 
     def start(self):
         self.step('grub-boot', 'Read boot entries and preserve the working default')
@@ -210,6 +244,8 @@ class Lab:
 
     def run(self):
         try:
+            if self.case in BACKEND_CASES:
+                self.backend()
             self.start()
             self.convert()
             if self.case in ('kernel-trial', 'fallback'):
@@ -224,7 +260,7 @@ class Lab:
                 'state': dict(self.state), 'simulation': True, 'repairs': self.attempts}
 
 
-def simulate(case='conversion', edit=None):
+def simulate(case=DEFAULT_CASE, edit=None):
     return Lab(case, edit).run()
 
 

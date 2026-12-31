@@ -1,6 +1,6 @@
 """Navigation and branching over the operation log. All effects are simulated."""
 
-from rehearsal import CASES, boundary, differences, simulate
+from rehearsal import CASES, DEFAULT_CASE, boundary, differences, simulate
 from wires import WIRES, injection
 
 TABS = ('Steps', 'Wires', 'Changes', 'Recovery')
@@ -8,7 +8,7 @@ EDIT_VALUES = ('disconnected', 'stale')
 
 
 class Debugger:
-    def __init__(self, case='conversion'):
+    def __init__(self, case=DEFAULT_CASE):
         self.tab = 0
         self.wire = WIRES.index('security-guardian')
         self.case = case

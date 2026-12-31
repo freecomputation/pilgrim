@@ -2,7 +2,7 @@
 
 from playback import TABS
 from decision_engine import MESSAGES
-from rehearsal import CASES
+from rehearsal import BACKEND_CASES, CASES
 from wires import WIRES
 
 
@@ -15,11 +15,12 @@ def window(length, position, count):
     return range(first, min(length, first + count))
 
 
-def watches(step):
+def watches(step, case):
     state = step['state']
     choice = step['choice']
+    subject = ('History', state['history']) if case in BACKEND_CASES else ('Payload', state['package'])
     return [('Desktop', state['desktop']), ('System', state['system']),
-            ('Payload', state['package']), ('Kernel', state['running']),
+            subject, ('Kernel', state['running']),
             ('Fallback', state['fallback']), ('Files', state['files']),
             ('Security', step['facts']['security-guardian']), ('Scheduler', choice['mode']),
             ('Work', choice['optional_work']), ('Repairs', str(step['attempts']))]
@@ -49,7 +50,7 @@ def detail(view, width):
         return rows
     if view.tab == 2:
         rows = [('head', 'WATCH                   ORIGINAL          REHEARSAL')]
-        for (key, original), (_, changed) in zip(watches(view.reference), watches(step)):
+        for (key, original), (_, changed) in zip(watches(view.reference, view.case), watches(step, view.case)):
             rows.append(('warn' if changed != original else 'text',
                          '%-21s %-19s %s' % (key, original, changed)))
         for key, left, right in view.diff():
@@ -58,8 +59,10 @@ def detail(view, width):
         return rows[:1] + sorted(rows[1:], key=lambda row: row[0] != 'warn')
     if view.tab == 3:
         state = step['state']
+        target = ('Private history     ' + state['history'] if view.case in BACKEND_CASES
+                  else 'Guest checkpoint    ' + state['recovery'])
         rows = [('head', 'RETURN PATH'),
-                ('text', 'Guest checkpoint    ' + state['recovery']),
+                ('text', target),
                 ('text', 'Boot default        ' + state['default']),
                 ('text', 'Fallback            ' + state['fallback']),
                 ('text', 'User files          ' + state['files']),
@@ -83,7 +86,7 @@ def layout(view, width, height):
         return [('warn', line[:w]) for line in small[:height]]
     step = view.here
     case = view.case
-    title = '  system-console     /     TRINITY GNU/LINUX'
+    title = '  system-console     /     TRINITY CORE'
     tag = 'REHEARSAL ONLY  '
     rows = [('bar', title.ljust(w - len(tag)) + tag), ('muted', '')]
     heading = '  %02d / %02d   %s' % (list(CASES).index(case) + 1, len(CASES), CASES[case][0])
@@ -97,7 +100,7 @@ def layout(view, width, height):
         split = w - 30
         rows.append(('muted', '  INSTRUCTION'.ljust(split) + '  WATCH'))
         visible = window(len(view.steps), view.index, count - 1)
-        watch = watches(step)
+        watch = watches(step, case)
         for line in range(count - 1):
             style = 'text'
             prefix = ''

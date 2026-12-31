@@ -111,6 +111,21 @@ def scan():
         return {'status': 'package evidence unavailable', 'packages': []}
 
 
+def assessment(result):
+    """A compact review. A missing index cannot produce an all-clear."""
+    counts = {}
+    for row in result['packages']:
+        state = row['state']
+        counts[state] = counts.get(state, 0) + 1
+    evidence = result['status'] == 'cached index'
+    audit = result.get('audit', 'unknown')
+    reboot = result.get('reboot_marker')
+    return {'source': result['status'], 'audit': audit, 'reboot_marker': reboot,
+            'counts': counts, 'candidates': len(result['packages']),
+            'review': not evidence or audit != 'no issues reported'
+                      or reboot is not False or bool(counts)}
+
+
 def open_manager():
     """Explicit handoff to Ecne's existing graphical updater, without privilege changes."""
     if not supported() or os.geteuid() == 0 or os.geteuid() != os.getuid():

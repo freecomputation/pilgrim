@@ -6,7 +6,7 @@
       "source": "system-console",
       "path": "usr/bin/system-console",
       "mode": "0755",
-      "sha256": "d7617984e434c83c4adfb5a506bda38446d877426a461c0babaf111a2e9dd230"
+      "sha256": "247c7caf5985d2214490c698fe594425638e256eb5903e187be1e2da97cacbcb"
     },
     {
       "source": "system-coordinator",
@@ -30,13 +30,13 @@
       "source": "console_core/catalog.json",
       "path": "usr/lib/trinity/system-console/catalog.json",
       "mode": "0644",
-      "sha256": "e2e18b31b99270a66df2982f8fec9e84be05ced3fff4adf68cadeb26e3b248a7"
+      "sha256": "7a0e9d7700de7b5cb6f587af93318c873559967c26b8e1066b0a322f7ac6e6da"
     },
     {
       "source": "console_core/decision_engine.py",
       "path": "usr/lib/trinity/system-console/decision_engine.py",
       "mode": "0644",
-      "sha256": "59bf5f80f84978b7bfac584d6a7c0c8f2e25d4cdab90df01bee1ad52993f2a64"
+      "sha256": "b7fe7e57f5ed9d71d23e549e57665ce802d32d1ccab0923d4108c50a8bb4eda9"
     },
     {
       "source": "console_core/event_matrix.py",
@@ -54,7 +54,7 @@
       "source": "console_core/coordinator.py",
       "path": "usr/lib/trinity/system-console/coordinator.py",
       "mode": "0644",
-      "sha256": "0097510f5ca019dab9a26778ad120cb7192c0c55005dbfcf54d4a96eacda86e9"
+      "sha256": "e893c141bb98173819d7a62025ff5757bcaf7bd39b18a0f4526daa6098d204f3"
     },
     {
       "source": "console_core/records.py",
@@ -78,7 +78,7 @@
       "source": "console_core/rehearsal.py",
       "path": "usr/lib/trinity/system-console/rehearsal.py",
       "mode": "0644",
-      "sha256": "ac3e6dab097b32e6dc9f5de6a33379c2b1894f32433881b7b1ec8e43468b3e0e"
+      "sha256": "35a3afb151f2a4a66a60f890cd5c32de58b1746a735d9babd1b17fa399856bba"
     },
     {
       "source": "console_core/wires.py",
@@ -90,13 +90,13 @@
       "source": "console_core/playback.py",
       "path": "usr/lib/trinity/system-console/playback.py",
       "mode": "0644",
-      "sha256": "19deff08d20f3867afc5199b0aa69c79cbe2d57e6de4aa74c7ec0d2d58b55f16"
+      "sha256": "b39767b2713228e8467f5fc7b30b0822e2667a0c799570e685716832a4a89e85"
     },
     {
       "source": "console_core/layout.py",
       "path": "usr/lib/trinity/system-console/layout.py",
       "mode": "0644",
-      "sha256": "00d49d7f768c9dfb64499be3cf3ba0df9a3009f8b3714eabfae44cde85e11b31"
+      "sha256": "dada05ee1b29d182d24d034fee327b624937f34a8cb12e460cbdc08592f1310c"
     },
     {
       "source": "console_core/console.py",
@@ -108,7 +108,7 @@
       "source": "console_core/security_patcher.py",
       "path": "usr/lib/trinity/system-console/security_patcher.py",
       "mode": "0644",
-      "sha256": "f0d0fb186fe3a3c3b1d1f5bc8f1f248cb88c0b05ede4ec1ff926edd7891b8b46"
+      "sha256": "0c44808158e160a202762b8bd647dfafa8d5b717629f170592d6262f41baf9c7"
     },
     {
       "source": "console_core/release_monitor.py",
