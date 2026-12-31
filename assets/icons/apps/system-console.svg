@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" role="img">
-  <title>system-console</title>
-  <path d="M5 2v20M12 2v20M19 2v20" stroke="#10171e" stroke-width="3"/>
-  <path d="M5 2v20M12 2v20M19 2v20" stroke="#86dfcb" stroke-width="1.5"/>
-  <path d="M2 6h6v4H2zM9 14h6v4H9zM16 4h6v4h-6z" fill="#e5bd83" stroke="#10171e"/>
-</svg>

@@ -62,7 +62,7 @@ var descriptions = [len(stages)]string{
 	"Verify the five runtime settings against the pinned build.",
 	"Assemble the workstation package from embedded files.",
 	"Preserve the vendor link and register the workstation package.",
-	"Apply the MATE themes and retain the wallpaper.",
+	"Check that the MATE themes and wallpaper are unchanged.",
 	"Verify installed files, identity, settings and runtime protections.",
 }
 
@@ -101,7 +101,7 @@ func (t *term) evidence(phase int) string {
 	case 3:
 		return "Package, identity and original link checked."
 	case 4:
-		return "GTK, icon and window themes active. Wallpaper settings retained."
+		return "MATE theme and wallpaper settings unchanged."
 	case 5:
 		return "Workstation files, runtime profile and MATE settings verified."
 	}
@@ -154,7 +154,7 @@ func (t *term) preview() error {
 				fmt.Fprintln(&report, "      Identity    "+identity+" -> "+previousIdentity)
 				fmt.Fprintln(&report, "      Manifest    "+manifest)
 				fmt.Fprintln(&report, "      Commands    workstation-installer, system-console, system-coordinator")
-				fmt.Fprintln(&report, "      Desktop     desktop-hub, desktop-terminal")
+				fmt.Fprintln(&report, "      Desktop     Native MATE session and existing preferences")
 			}
 		}
 	}

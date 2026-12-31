@@ -5,6 +5,14 @@ with the exact approved release manifest and the **offline** system backup.
 A Git clone restores source code. It cannot recover the installed OS,
 personal files, passphrases, desktop settings or machine-specific trust records.
 
+## Undo only a desktop trial
+
+If an earlier preview changed MATE, follow the
+[desktop restoration guide](https://github.com/freecomputation/trinity/blob/main/docs/desktop.md)
+in your existing account. This separate operation leaves the workstation
+package, identity, boot files and security services in place. A full system
+restore is unnecessary for a theme or panel change.
+
 ## Before the first conversion
 
 1. Save work and stop other package operations. Make a current independent

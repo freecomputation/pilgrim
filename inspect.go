@@ -302,9 +302,8 @@ func database() finding {
 	return finding{okLevel, "Packages", "dpkg audit passed. No busy lock observed."}
 }
 
-var required = []string{"mate-session-manager", "mate-panel", "mate-terminal", "marco", "greybird-gtk-theme",
-	"trisquel-icon-theme", "libglib2.0-bin", "dconf-gsettings-backend", "sudo", "python3",
-	"python3-gi", "gir1.2-gtk-3.0", "gir1.2-vte-2.91", "bash"}
+var required = []string{"mate-session-manager", "mate-panel", "mate-terminal", "marco",
+	"libglib2.0-bin", "dconf-gsettings-backend", "sudo", "python3", "bash"}
 var optional = []string{"build-essential", "git", "gdb", "pkg-config", "guix", "qemu-system-x86"}
 
 func packages(r io.Reader) (map[string]bool, error) {
@@ -378,7 +377,7 @@ func inspect() report {
 			if absent := missing(found, required); len(absent) > 0 {
 				r = append(r, finding{hold, "Desktop", "Missing " + strings.Join(absent, ", ")})
 			} else {
-				r = append(r, finding{okLevel, "Desktop", "MATE and theme dependencies installed."})
+				r = append(r, finding{okLevel, "Desktop", "MATE and workstation dependencies installed."})
 			}
 			if extra := missing(found, optional); len(extra) > 0 {
 				r = append(r, finding{note, "Optional", "Deferred  " + strings.Join(extra, ", ")})

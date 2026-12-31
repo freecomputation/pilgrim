@@ -4,16 +4,20 @@
 
 # workstation-installer
 
-**The in-place workstation installer for Trinity GNU/Linux**
+**Isolated conversion trials for the Trinity backend on Trisquel**
 
 [Preview](#preview-the-conversion) · [Guest trial](TRIAL.md) · [Desktop](SYSTEM-CONSOLE.md) · [X200](X200.md) · [Recovery](RECOVERY.md)
 
 </div>
 
+For ordinary Trinity development, start with the [standalone backend](https://github.com/freecomputation/trinity/blob/main/README.md#run-the-backend).
+This repository retains the older conversion experiment for disposable
+guests. It changes the guest identity and requires its own recovery plan.
+
 The installer prepares a Trinity workstation on an installed Trisquel 12
 Ecne amd64 MATE system. One initialization command takes the guest through
 inspection, security checks, package assembly, installation, desktop
-activation and verification. Each stage leaves its result in the terminal.
+comparison and verification. Each stage leaves its result in the terminal.
 
 **Development preview.** Test conversion only in a disposable offline
 guest. This repository supplies source code. No signed public release or
@@ -55,38 +59,24 @@ a machine for deployment.
 | Command | Purpose |
 | --- | --- |
 | `workstation-installer` | Inspect, initialize or verify the workstation. |
-| `desktop-hub` | Search installed applications or open a group such as `research + write`. |
-| `desktop-terminal` | Use the MATE wallpaper for Bash, split panes and local readings. |
 | `system-console` | Step through a change, explain a hold and test wire failures. |
 | `system-coordinator` | Observe the MATE session and recover its own damaged journal when eligible. |
 
 The [workstation inputs](SYSTEM-CONSOLE.md) come from a pinned Trinity
-revision. MATE starts the coordinator and the terminal wallpaper separately
-at login. One interactive Bash session opens behind restored applications.
-The installer preserves the boot configuration, running kernel, package
-sources, accounts and saved wallpaper.
+revision. MATE starts the coordinator at login. The installer preserves
+boot configuration, the running kernel, package sources and accounts.
 
 ## Desktop appearance
 
-The desktop starts in graphite. Choose paper or navy with **theme** in
-desktop-hub. The terminal uses the same colors as GTK, Marco and the panel.
-Writable color settings on the default MATE Terminal profile follow that
-choice. Other profiles, commands, fonts and key bindings stay unchanged.
-Ctrl+Shift+P brings application search and shell actions into the workspace.
-Ctrl+Shift+G shows the live freecomputation gauge and shell activity.
-Ctrl+Shift+Enter branches in the current directory. Ctrl+Shift+I toggles
-plain Bash. The illustrated background is generated locally.
+The installer reads your current GTK, icon, window and wallpaper settings
+and compares them after installation. It leaves the panel, MATE Terminal
+profiles and appearance alone. The package excludes desktop-hub and the
+terminal wallpaper.
 
-On first login desktop-hub adds its launcher to an available bottom panel.
-It compacts panels between 33 and 48 pixels to 32 pixels and keeps existing
-applets and other panels. A compatible XEmbed notification area displays
-three shell controls with unseen output markers. The optional `gir1.2-wnck-3.0` package enables
-window reuse and return. In the installed session, `desktop-hub --restore`
-removes managed user changes and disables wallpaper startup for that account.
-Use `exit` in each shell before `desktop-terminal --stop`.
-
-The [Morning Ridge background](assets/morning-ridge.svg) is an optional
-selection in MATE. The installer leaves the existing wallpaper selected.
+If you tried an older Trinity desktop, use the
+[desktop restoration guide](https://github.com/freecomputation/trinity/blob/main/docs/desktop.md).
+Run `./desktop-hub --restore` from the current Trinity checkout in an
+ordinary MATE Terminal. A new installation is unnecessary.
 
 ## Automatic security-guardian checks
 
@@ -138,11 +128,24 @@ embedded assets using `dpkg-deb` without maintainer scripts. Existing
 destination files, unexpected diversions and unknown package versions
 block the operation.
 
-The appearance change sets three keys in the current desktop account. These are the GTK and icon themes under `org.mate.interface` and the window theme under `org.mate.Marco.general`. workstation-installer compares the wallpaper filename, placement and opacity before and after activation. It never needs to copy sign-in credentials, enroll a security baseline, restart a service or reboot. The package manifest helps diagnose accidental changes. It cannot authenticate a compromised machine or substitute for a signed release.
+The installer checks the GTK and icon names under `org.mate.interface`,
+the window theme under `org.mate.Marco.general` and the wallpaper filename,
+placement and opacity. A later standalone verification checks readability
+so you can change those preferences at any time. No user settings are
+copied into the package. The package manifest helps diagnose accidental
+changes. It cannot authenticate a compromised machine or substitute for a
+signed release.
 
 ## If interrupted
 
-If only the vendor link was diverted, repeat the same reviewed command. workstation-installer recognizes its own diversion and the exact vendor link, even if creation of the backup link was interrupted. If the complete package is installed but appearance activation stopped, rerun from the same MATE session to finish applying the three settings. Stop on an unexpected identity, changed file, partial package, lock or failed audit. Check `dpkg --audit` in the guest. For a known-good recovery, power off and restore the **entire guest snapshot**, including its desktop account. Removing the package alone leaves the diversion and cannot restore the earlier desktop settings.
+If only the vendor link was diverted, repeat the same reviewed command.
+workstation-installer recognizes its own diversion and the exact vendor
+link, even if creation of the backup link was interrupted. Review any
+unexpected appearance change in MATE. Stop on an unexpected identity,
+changed file, partial package, lock or failed audit. Check `dpkg --audit`
+in the guest. For a known-good recovery, power off and restore the
+**entire guest snapshot**, including its desktop account. Removing the
+package alone leaves the diversion.
 
 The project is licensed under the [GNU Affero General Public License version 3](LICENSE).
 

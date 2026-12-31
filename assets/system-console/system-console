@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""system-console, the system console for Trinity GNU/Linux."""
+"""Trinity backend diagnostics and offline simulations."""
 
 import argparse
 import json

@@ -26,15 +26,14 @@ commands inside the guest only.
 | Target | From the read-only kit, `/opt/trial/workstation-installer init` selects only the guest. A standalone build needs `--trial`. Reject conflicting flags and unknown locations without an explicit target. |
 | Cancellation | Run `/opt/trial/workstation-installer init` in MATE Terminal. Expect **Make sure you have backed up your files** once. Press Enter at confirmation. The original link remains, no package or diversion appears, and there is no administrator prompt. |
 | security-guardian | The five kernel readings and verified security-guardian report agree. A compliant guest skips repair. Test low readings only in the Go fixtures. Never lower a live setting. |
-| Refusal | On another clean copy, omit the bundle or use different bytes. Expect a hold before authentication or any package or appearance changes. |
+| Refusal | On another clean copy, omit the bundle or use different bytes. Expect a hold before authentication or any package changes. |
 | Conversion | Repeat and confirm once in the guest. No separate plan or verify command is needed to complete conversion. Check that the terminal displays actual package output and waits for verification before printing the final message. |
 | Preservation | Compare the wallpaper filename, placement and opacity, synthetic user files, existing package states, and hashes of readable boot, APT and AppArmor files. Include `/etc/fstab` and `/usr/lib/os-release`. Only the new package should change the inventory. |
-| Appearance | Check active and inactive window borders, panel icon, GTK appearance, workstation-installer launch, keyboard focus, disabled text, Caja navigation and the original background. Check that Morning Ridge appears as an optional background. |
-| desktop-hub | Combine `research + write` and check launch order, missing applications and keyboard navigation. Try `desk --plan files + write`. With Wnck, test window reuse, Alt+Enter and Alt+Backspace. Verify one hub launcher, all previous applets and three numbered shells in the bottom notification area when XEmbed is available. Start with a custom panel background and confirm its restoration after trial expiry. |
-| Palettes | Try `desktop-hub --preview blue`. Check automatic restoration after 30 seconds without terminating the preview shell. Keep each available palette and verify matching GTK, icon and window settings. Confirm a mixed set fails verification. Compare MATE Terminal and desktop Bash ANSI colors. Check restoration on timeout, a locked terminal palette and an unrelated profile. |
-| desktop-terminal | Run `desktop-terminal --check`. Verify one shell starts at MATE login without stealing input. Test Ctrl+Shift+Enter in a nested directory, Ctrl+Shift+S for split panes, Ctrl+Shift+I for plain Bash and Ctrl+Shift+T for graphite, paper and navy. Check Ctrl+Shift+P for applications and Files here, and Ctrl+Shift+G for the gauge and timeline. Check focus loss, search and panel access. Confirm `desktop-terminal --stop` refuses while a shell runs. Exit the shells and repeat to restore Caja. |
+| Appearance | Compare GTK, icon and Marco themes, panel height, background mode and applet order before and after installation. Verify MATE Terminal keeps its profile. Repeat with mixed preferences and a locked theme key. |
+| Desktop isolation | Verify that the package contains no desktop-hub, desktop-terminal, theme assets or wallpaper. Keep MATE Terminal as the regular shell. |
+| User choices | Choose a different theme after installation. Verify the workstation again and confirm the selection survives. A preference changed during installation must be reported and left untouched. |
 | system-console | In the guest, open system-console. Run `system-console simulate all`. Verify all cases pass. Compare an original trace with a disconnected wire. |
-| Startup | Sign into MATE again. Check `system-coordinator status` and `system-coordinator history`. Stop the guest and verify a complete restoration. Confirm other desktops did not start the coordinator or the terminal wallpaper. |
+| Startup | Sign in to MATE and check `system-coordinator status` and `system-coordinator history`. Verify no wallpaper terminal, search window or new panel applet appears. Other desktops must not start the coordinator. |
 | Verification | Run `workstation-installer verify` from the installed package and the original reviewed copy. Compare `/usr/bin/workstation-installer` with the original executable. Run `dpkg --audit`. |
 | Repeat | A second matching invocation should report verification, skip sudo and leave no package staging directory. |
 | Restart | Power off, start the same guest disk, sign into MATE and repeat verification, preservation and launcher checks. |
@@ -54,7 +53,7 @@ Run these only in separate disposable guests. The [dpkg-divert manual](https://m
 | --- | --- |
 | Diversion registered, original link present, backup absent | The original identity is readable. A confirmed retry creates only the missing backup link and installs the package. |
 | Original and backup links present, package absent | A confirmed retry installs the package without another diversion or link operation. |
-| Package verified, an appearance key still at its old value | With compliant runtime settings a confirmed retry sets only missing appearance values and needs no sudo. |
+| Package verified, appearance selected by the user | With compliant runtime settings, a matching invocation verifies the installed package and leaves the preferences alone. |
 | Wrong owner, incompatible package, custom identity, altered payload, or unexpected link | Stop. Do not certify, overwrite or silently repair the installation. |
 | Package removed manually | A saved link, the diversion and desktop choices can remain. Restore the complete guest snapshot. |
 

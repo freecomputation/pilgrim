@@ -132,16 +132,17 @@ class Lab:
             self.restore('Workstation files differ from the reviewed payload.')
         self.step('workstation-installer', 'Compare installed files with the package manifest', gate=True)
         if case in ('desktop', 'persistent'):
-            self.step('desktop-session', 'Detect an incomplete Trinity desktop setting')
+            self.step('desktop-session', 'Detect a missing system-console menu entry',
+                      {'package': 'incomplete'})
             self.attempts += 1
-            self.step('self-repair', 'Retry only the missing application-owned setting',
-                      {'desktop': 'Trinity'} if case == 'desktop' else None,
+            self.step('self-repair', 'Retry only the missing application menu entry',
+                      {'package': 'installed'} if case == 'desktop' else None,
                       gate=True, kind='repair')
             if case == 'persistent':
                 self.restore('The single retry failed verification.')
         else:
-            self.step('desktop-session', 'Apply the desktop appearance and retain wallpaper',
-                      {'desktop': 'Trinity'}, gate=True, kind='change')
+            self.step('desktop-session', 'Check that MATE appearance and wallpaper are unchanged',
+                      gate=True, kind='verify')
         self.step('workstation-installer', 'Verify the workstation and user settings',
                   {'package': 'verified'}, gate=True, kind='verify')
         self.step('system-console', 'Check the management console and its recovery route', gate=True)

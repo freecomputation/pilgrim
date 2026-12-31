@@ -61,11 +61,11 @@ func trial(t *term) error {
 	if err != nil {
 		return err
 	}
-	before, err := readDesktop(setting, true)
+	before, err := readDesktop(setting)
 	if err != nil {
 		return err
 	}
-	if state == installed && before.active() && profile.values.pending() == 0 {
+	if state == installed && profile.values.pending() == 0 {
 		if err := profile.verify(guestProfile); err != nil {
 			return err
 		}
@@ -91,11 +91,9 @@ func trial(t *term) error {
 	}
 	if state != installed {
 		fmt.Fprintln(t.out, "Install the local trial package with sudo. It includes this executable,")
-		fmt.Fprintln(t.out, "Trinity identity, system-console, system-coordinator and MATE themes.")
+		fmt.Fprintln(t.out, "Trinity identity, system-console and system-coordinator.")
 	}
-	if !before.active() {
-		fmt.Fprintln(t.out, "Apply the theme to this MATE account. Keep the existing wallpaper.")
-	}
+	fmt.Fprintln(t.out, "Keep your existing MATE appearance and wallpaper.")
 	fmt.Fprintln(t.out, "No upgrades, partition changes, kernel switch or automatic restart.")
 	fmt.Fprintln(t.out, "To recover, power off and restore your guest snapshot.")
 	if !confirm(t.out, os.Stdin, "TRINITY TRIAL") {
@@ -132,7 +130,7 @@ func trial(t *term) error {
 		if err != nil {
 			return err
 		}
-		latest, err := readDesktop(setting, true)
+		latest, err := readDesktop(setting)
 		if err != nil || latest != before || current != state {
 			return errors.New("the guest changed during confirmation. Review the plan again")
 		}
@@ -168,7 +166,7 @@ func trial(t *term) error {
 		}
 		t.say(okLevel, stages[3], t.evidence(3))
 	}
-	if err := t.follow(4, func() error { return activate(setting, before) }); err != nil {
+	if err := t.follow(4, func() error { return verifyDesktop(setting, &before) }); err != nil {
 		return err
 	}
 	if err := t.follow(5, func() error {
@@ -188,7 +186,7 @@ func trial(t *term) error {
 }
 
 // Revalidate the observed state after consent and any package assembly.
-// On a desktop-only resume, never stage a package or invoke sudo.
+// Reuse an installed package without staging it or invoking sudo.
 func (files payload) install(t *term, state installState, check func() (installState, error), admin adminCommand) error {
 	deb := ""
 	if state != installed {
@@ -238,7 +236,7 @@ func verify(t *term) error {
 	if err = verifyDesktop(setting, nil); err != nil {
 		return err
 	}
-	t.say(okLevel, "Appearance", "Trinity GTK, icon and window themes active.")
+	t.say(okLevel, "Appearance", "MATE theme and wallpaper settings are readable.")
 	// Verification remains read-only even after the installation media is gone.
 	current, err := readRuntime("/proc/sys")
 	if err != nil {
@@ -261,8 +259,6 @@ func welcome(t *term) error {
 		fmt.Fprintln(t.out, "  workstation-installer preview    Review the six conversion stages")
 		fmt.Fprintln(t.out, "  workstation-installer verify     Check the installed trial")
 		fmt.Fprintln(t.out, "  system-console              Inspect or rehearse changes")
-		fmt.Fprintln(t.out, "  desktop-hub                 Find applications or combine tasks")
-		fmt.Fprintln(t.out, "  desktop-terminal            Use Bash on the MATE wallpaper")
 		fmt.Fprintln(t.out, "Trisquel still provides the kernel and package updates.")
 	} else {
 		t.say(hold, "workstation-installer", err.Error())

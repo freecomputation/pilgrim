@@ -25,6 +25,9 @@ func TestTechnicalPreview(t *testing.T) {
 		if !strings.Contains(first, "PREVIEW ONLY") || strings.Contains(first, success) || strings.ContainsAny(first, "\x1b\r") {
 			t.Fatal("unexpected terminal state or success claim")
 		}
+		if !strings.Contains(first, "MATE themes and wallpaper are unchanged") || strings.Contains(first, "desktop-terminal") || strings.Contains(first, "desktop-hub") {
+			t.Fatal("preview does not describe the native MATE desktop")
+		}
 		if strings.Count(first, "Make sure you have backed up your files") != 1 {
 			t.Fatal("backup warning")
 		}

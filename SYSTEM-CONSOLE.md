@@ -1,38 +1,31 @@
 # system-console · workstation integration
 
-The canonical inputs are in [Trinity](https://github.com/freecomputation/trinity/tree/e180f71bfbffab4fc1c34f222fca9056aeaca24eedf6df485a5ed9825f58b467).
-[The console guide](https://github.com/freecomputation/trinity/blob/e180f71bfbffab4fc1c34f222fca9056aeaca24eedf6df485a5ed9825f58b467/docs/system-console.md)
+This document covers the disposable guest kit. The standalone backend
+requires no workstation installation. The canonical inputs are in [Trinity](https://github.com/freecomputation/trinity/tree/87530290ba580e57d89cd678569ac853d22c8f51edf1ff7c2b318681b2914fba).
+[The console guide](https://github.com/freecomputation/trinity/blob/87530290ba580e57d89cd678569ac853d22c8f51edf1ff7c2b318681b2914fba/docs/system-console.md)
 describes the local diagnostics and step debugger.
 
 This preview embeds the [workstation manifest](assets/system-console/workstation.lock)
-and all 33 files it names. The Go allowlist fixes the destination and
+and all 20 files it names. The Go allowlist fixes the destination and
 mode independently. workstation-installer checks each source digest during package
 assembly, includes the files in its existing installed manifest and
 compares the workstation after installation. A manifest cannot replace
 independent release authentication.
 
-The MATE menu opens `system-console` in a simulation. The [desktop guide](https://github.com/freecomputation/trinity/blob/e180f71bfbffab4fc1c34f222fca9056aeaca24eedf6df485a5ed9825f58b467/docs/desktop.md)
-explains the `desktop-hub` launcher and the `desktop-terminal` wallpaper.
-The MATE-only `desktop-session` entry starts `desktop-hub --session` as
-the desktop user. It joins the panel and hands control to the wallpaper.
-One interactive Bash starts in the home directory beside the locally
-drawn observatory. The panel's notification area can display the three
-shell states. Keyboard input requires
-focus. The wallpaper preserves MATE's saved background. The installer
-recognizes the three exact palette names derived from the packaged theme.
-The desktop shell and the default MATE Terminal profile use the same
-16 ANSI colors when those profile settings are writable. The hub keeps
-their previous values for rollback. Recheck the palette names against
-the embedded assets after a theme change.
-`system-coordinator session` runs as the signed-in user from a separate
-autostart entry. The coordinator keeps a bounded private observation
+The MATE menu opens `system-console` in a simulation. The [desktop guide](https://github.com/freecomputation/trinity/blob/87530290ba580e57d89cd678569ac853d22c8f51edf1ff7c2b318681b2914fba/docs/desktop.md)
+explains recovery from earlier desktop trials. The package excludes
+desktop-hub and desktop-terminal. The MATE panel, wallpaper and terminal
+profiles stay under the user's control.
+
+`system-coordinator session` runs as the signed-in user from the only
+Trinity autostart entry. The coordinator keeps a bounded private observation
 history. Its automatic recovery is limited to that history. It never
 selects a kernel or installs an update. Existing security-guardian, release
 authentication and the Trisquel recovery entry stay independent.
 
 ## Refreshing the embedded inputs
 
-1. Review the pinned Trinity, coordinator and desktop-terminal commits, their tests, source
+1. Review the pinned Trinity and coordinator commits, their tests, source
    licenses, desktop launchers and the full list of package paths.
 2. Copy only the manifest and its named sources under `assets/system-console/`
    in the same relative layout. Update the explicit Go allowlist, embed

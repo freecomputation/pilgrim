@@ -9,7 +9,7 @@
     "candidate": null
   },
   "system-coordinator": {
-    "revision": "fe550082297caa707c4d1a5ad016ec237cad7c9979ccce1c676beb1ebca269b2",
+    "revision": "d30c6fea896ef82a66456edda8833d359f7bdf022570b0b5a9c6061c114ffb23",
     "inputs": [
       {
         "file": "decision_engine.py",
@@ -41,12 +41,12 @@
       },
       {
         "file": "system-coordinator",
-        "sha256": "bb220c08fa5db970b2a129281a31b90800a544e6fc91e18b2def166a296f646f"
+        "sha256": "4551e91d00f3a94ae86d7cb28a45891cf5373e59614ea2a52e89eccc1a86b6c4"
       }
     ]
   },
   "workstation-installer": {
-    "preview": "0.1~trial2+x200.9",
+    "preview": "0.1~trial2+x200.10",
     "interface": "init"
   },
   "security-guardian": {
@@ -54,38 +54,5 @@
     "version": "0.5.0",
     "bytes": 322629,
     "sha256": "99cf3827da424e333154429d428c395e5dc62f7cd36f82975fe9536b6848da81"
-  },
-  "desktop-terminal": {
-    "revision": "78da99235b77d679636803fa7332cad7e4a1e84c837cf776bf9340ea3eb204af",
-    "inputs": [
-      {
-        "file": "desktop-terminal",
-        "sha256": "3ef6efb384c3e9784e37cf945e7885c59bc0e50f50225272f4b2cea4ffb00d49"
-      },
-      {
-        "file": "desktop/desktop-terminal.desktop",
-        "sha256": "faccb4065d8ad72c42d21a80d6b631fc4fba86c55c556c3086ee921e594bbbc8"
-      },
-      {
-        "file": "terminal_core/desktop_surface.py",
-        "sha256": "523b70270c92b63f3d1858640651182b5a092db68880ac781df6ea85f68208f2"
-      },
-      {
-        "file": "terminal_core/shell_workspace.py",
-        "sha256": "5f4c3a4e10417a8f550693c35d9021cf5332c00f6d9b404f3f18955c3b9c8480"
-      },
-      {
-        "file": "terminal_core/surface.css",
-        "sha256": "153662d13e6c859e06737042840b01ab2124b4adcf9618cd1b8166ead03a7660"
-      },
-      {
-        "file": "terminal_core/desktop.bash",
-        "sha256": "d5852a552667bd983ce9eefbdd0b58b667bcc55948a4576078474a2f19a84aa9"
-      },
-      {
-        "file": "terminal_core/landscape.py",
-        "sha256": "86be155f2c401e2093ac2a95afaa0d71bfbf125f21b3147916192595dc8c458e"
-      }
-    ]
   }
 }

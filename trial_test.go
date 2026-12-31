@@ -165,101 +165,69 @@ func TestRegistrationIsBounded(t *testing.T) {
 
 type fakeDesktop struct {
 	desktop
-	locked, failWrite, noChange bool
-	written                     []string
+	reads    int
+	failRead bool
 }
 
-func (s *fakeDesktop) call(args ...string) (string, error) {
-	if len(args) < 3 {
-		return "", errors.New("incomplete settings call")
+func (s *fakeDesktop) call(schema, key string) (string, error) {
+	s.reads++
+	if s.failRead {
+		return "", errors.New("cannot read session")
 	}
-	op, schema, key := args[0], args[1], args[2]
-	if schema == "org.mate.background" && op == "get" {
+	switch schema {
+	case "org.mate.background":
 		i := slices.Index([]string{"picture-filename", "picture-options", "picture-opacity"}, key)
 		if i >= 0 {
 			return s.wallpaper[i], nil
 		}
-	}
-	var field *string
-	switch {
-	case schema == "org.mate.interface" && key == "gtk-theme":
-		field = &s.gtk
-	case schema == "org.mate.interface" && key == "icon-theme":
-		field = &s.icons
-	case schema == "org.mate.Marco.general" && key == "theme":
-		field = &s.windows
-	default:
-		return "", errors.New("unexpected setting")
-	}
-	switch op {
-	case "get":
-		return *field, nil
-	case "writable":
-		if s.locked {
-			return "false", nil
+	case "org.mate.interface":
+		switch key {
+		case "gtk-theme":
+			return s.gtk, nil
+		case "icon-theme":
+			return s.icons, nil
 		}
-		return "true", nil
-	case "set":
-		if s.failWrite || len(args) != 4 || args[3] != "'Trinity'" {
-			return "", errors.New("write failed")
+	case "org.mate.Marco.general":
+		if key == "theme" {
+			return s.windows, nil
 		}
-		s.written = append(s.written, key)
-		if !s.noChange {
-			*field = args[3]
-		}
-		return "", nil
-	default:
-		return "", errors.New("unexpected operation")
 	}
+	return "", errors.New("unexpected setting")
 }
 
 func TestDesktopPreservationAndResume(t *testing.T) {
 	before := desktop{"'Original'", "'Icons'", "'Window'", [3]string{"'/private/example.jpg'", "'scaled'", "100"}}
 	s := fakeDesktop{desktop: before}
-	if err := activate(s.call, before); err != nil {
-		t.Fatal(err)
+	got, err := readDesktop(s.call)
+	if err != nil || got != before || s.reads != 6 {
+		t.Fatal("incomplete desktop snapshot", err)
 	}
-	if !s.active() || s.wallpaper != before.wallpaper || !slices.Equal(s.written, []string{"gtk-theme", "icon-theme", "theme"}) {
-		t.Fatal("wrong desktop outcome")
+	if err := verifyDesktop(s.call, &before); err != nil || s.desktop != before {
+		t.Fatal("mixed user preferences rejected", err)
 	}
-	if err := activate(s.call, s.desktop); err != nil || len(s.written) != 3 {
-		t.Fatal("unnecessary write")
-	}
-	s.written = nil
-	s.icons = before.icons
-	if err := activate(s.call, s.desktop); err != nil || !slices.Equal(s.written, []string{"icon-theme"}) {
-		t.Fatal("resume failed")
-	}
-	s.wallpaper[0] = "'changed'"
-	if err := verifyDesktop(s.call, &before); err == nil || strings.Contains(err.Error(), "example.jpg") {
-		t.Fatal("wallpaper verification or privacy")
+	s.icons = "'Another choice'"
+	if err := verifyDesktop(s.call, nil); err != nil {
+		t.Fatal("later user choice rejected", err)
 	}
 }
 
 func TestDesktopRefusals(t *testing.T) {
-	original := desktop{"'Original'", "'Icons'", "'Window'", [3]string{"''", "'none'", "100"}}
-	for _, test := range []string{"locked", "settings-changed", "write-error", "not-applied", "missing-wallpaper"} {
-		t.Run(test, func(t *testing.T) {
-			s := fakeDesktop{desktop: original}
-			switch test {
-			case "locked":
-				s.locked = true
-			case "settings-changed":
-				s.gtk = "'Changed'"
-			case "write-error":
-				s.failWrite = true
-			case "not-applied":
-				s.noChange = true
-			case "missing-wallpaper":
-				s.wallpaper[0] = ""
-			}
-			if err := activate(s.call, original); err == nil {
-				t.Fatal("reported success")
-			}
-			if len(s.written) != 0 && test != "not-applied" {
-				t.Fatal("unexpected write")
-			}
-		})
+	original := desktop{"'Original'", "'Icons'", "'Window'", [3]string{"'/private/example.jpg'", "'scaled'", "100"}}
+	for i := 0; i < 6; i++ {
+		s := fakeDesktop{desktop: original}
+		fields := []*string{&s.gtk, &s.icons, &s.windows, &s.wallpaper[0], &s.wallpaper[1], &s.wallpaper[2]}
+		*fields[i] = "'changed'"
+		if err := verifyDesktop(s.call, &original); err == nil || strings.Contains(err.Error(), "example.jpg") {
+			t.Fatalf("missed change or disclosed private data for field %d", i)
+		}
+		*fields[i] = ""
+		if err := verifyDesktop(s.call, nil); err == nil {
+			t.Fatalf("accepted missing field %d", i)
+		}
+	}
+	s := fakeDesktop{desktop: original, failRead: true}
+	if err := verifyDesktop(s.call, &original); err == nil {
+		t.Fatal("accepted a failed read")
 	}
 }
 

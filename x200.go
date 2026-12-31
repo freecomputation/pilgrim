@@ -72,7 +72,7 @@ func x200Readiness(files payload) (report, x200Plan) {
 	if !mateSession() {
 		checks = append(checks, finding{hold, "Desktop", "Use the ordinary local MATE desktop account."})
 	} else {
-		d, err := readDesktop(setting, true)
+		d, err := readDesktop(setting)
 		if err != nil {
 			checks = append(checks, finding{hold, "Desktop", err.Error()})
 		} else {
@@ -116,7 +116,7 @@ func (p x200Plan) recheck(now x200Plan, state installState) error {
 type x200Actions struct {
 	inspect  func() (x200Plan, error)
 	sudo     func(...string) error
-	settings settingsCommand
+	settings settingsReader
 }
 
 // This path never builds a package for sudo or runs a program supplied
@@ -125,7 +125,10 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 	if p.state < fresh || p.state > installed || p.recheck(p, p.state) != nil {
 		return false, errChanged
 	}
-	if p.state == installed && p.appearance.active() {
+	if p.state == installed {
+		if err := verifyDesktop(ops.settings, &p.appearance); err != nil {
+			return false, err
+		}
 		fmt.Fprintln(t.out, "Trinity is already installed and verified. No changes made.")
 		return false, nil
 	}
@@ -133,13 +136,9 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 		t.showPlan()
 	}
 	fmt.Fprintln(t.out, "\nPhysical ThinkPad X200  /  installed Ecne desktop")
-	if p.state != installed {
-		fmt.Fprintln(t.out, "Preserve the Trisquel identity link and install the signed Trinity workstation package with sudo.")
-		fmt.Fprintln(t.out, "Includes system-console, system-coordinator, MATE themes and Trinity identity.")
-	}
-	if !p.appearance.active() {
-		fmt.Fprintln(t.out, "Set this account's GTK, icon and window themes. Keep the wallpaper.")
-	}
+	fmt.Fprintln(t.out, "Preserve the Trisquel identity link and install the signed Trinity workstation package with sudo.")
+	fmt.Fprintln(t.out, "Includes system-console, system-coordinator and Trinity identity.")
+	fmt.Fprintln(t.out, "Keep this account's MATE appearance and wallpaper.")
 	fmt.Fprintln(t.out, "Keep the kernel, boot, disks, accounts, APT, AppArmor and security-guardian policy unchanged.")
 	fmt.Fprintln(t.out, "No automatic restart. Removing the package alone cannot restore Trisquel.")
 	if !confirm(t.out, input, "CONVERT X200") {
@@ -158,37 +157,31 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 	if err := t.follow(1, func() error { return check(p.state) }); err != nil {
 		return false, err
 	}
-	if p.state != installed {
-		t.stageStart(2)
-		t.say(okLevel, stages[2], t.evidence(2))
-		if ops.sudo("-v") != nil {
-			return false, errors.New("authorization failed. No conversion started")
+	t.stageStart(2)
+	t.say(okLevel, stages[2], t.evidence(2))
+	if ops.sudo("-v") != nil {
+		return false, errors.New("authorization failed. No conversion started")
+	}
+	t.stageStart(3)
+	expected := p.state
+	call := func(exe string, args ...string) error {
+		if err := check(expected); err != nil {
+			return err
 		}
-		t.stageStart(3)
-		expected := p.state
-		call := func(exe string, args ...string) error {
-			if err := check(expected); err != nil {
-				return err
-			}
-			if err := ops.sudo(append([]string{"-n", "--", exe}, args...)...); err != nil {
-				return err
-			}
-			expected++
-			return nil
+		if err := ops.sudo(append([]string{"-n", "--", exe}, args...)...); err != nil {
+			return err
 		}
-		if err := register(t.packageSteps(call), p.state, kitDeb); err != nil {
-			return false, err
-		}
-	} else {
-		t.say(okLevel, "03-04/06", "Reusing the verified package. No build or reinstall.")
+		expected++
+		return nil
+	}
+	if err := register(t.packageSteps(call), p.state, kitDeb); err != nil {
+		return false, err
 	}
 	if err := check(installed); err != nil {
 		return false, err
 	}
-	if p.state != installed {
-		t.say(okLevel, stages[3], t.evidence(3))
-	}
-	if err := t.follow(4, func() error { return activate(ops.settings, p.appearance) }); err != nil {
+	t.say(okLevel, stages[3], t.evidence(3))
+	if err := t.follow(4, func() error { return verifyDesktop(ops.settings, &p.appearance) }); err != nil {
 		return false, err
 	}
 	if err := t.follow(5, func() error {
@@ -196,7 +189,6 @@ func (p x200Plan) convert(t *term, input io.Reader, ops x200Actions) (bool, erro
 		if err != nil {
 			return err
 		}
-		p.appearance.gtk, p.appearance.icons, p.appearance.windows = theme, theme, theme
 		if err := p.recheck(now, installed); err != nil {
 			return err
 		}

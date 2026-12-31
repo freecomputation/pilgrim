@@ -117,16 +117,18 @@ func TestX200ConsentAndNoOp(t *testing.T) {
 	for _, input := range []string{"", "\n", "yes\n", "TRINITY TRIAL\n", "CONVERT X200", "convert x200\n", "CONVERT X200 \n", " CONVERT X200\n", "CONVERT X200\x00\n"} {
 		f := x200Fixture(fresh)
 		changed, err := f.run(t, input)
-		if changed || err != nil || len(f.calls) != 0 || len(f.desktop.written) != 0 || f.reads != 0 {
+		if changed || err != nil || len(f.calls) != 0 || f.desktop.reads != 0 || f.reads != 0 {
 			t.Fatal("consent failed", input)
 		}
 	}
 	f := x200Fixture(installed)
-	f.appearance.gtk, f.appearance.icons, f.appearance.windows = theme, theme, theme
-	f.desktop.desktop = f.appearance
 	changed, err := f.run(t, "CONVERT X200\n")
-	if changed || err != nil || len(f.calls) != 0 || len(f.desktop.written) != 0 {
+	if changed || err != nil || len(f.calls) != 0 || f.desktop.reads != 6 {
 		t.Fatal("matching installation changed")
+	}
+	f.desktop.gtk = "'Changed after inspection'"
+	if changed, err := f.run(t, "CONVERT X200\n"); changed || err == nil || len(f.calls) != 0 {
+		t.Fatal("missed a change after inspection")
 	}
 }
 
@@ -144,16 +146,16 @@ func TestX200ConversionAndResume(t *testing.T) {
 		{installed, nil},
 	} {
 		f := x200Fixture(tc.start)
-		before := f.appearance.wallpaper
+		before := f.appearance
 		changed, err := f.run(t, "CONVERT X200\n")
-		if !changed || err != nil || f.state != installed || !f.desktop.active() || f.desktop.wallpaper != before || !slices.Equal(f.calls, tc.want) {
+		if changed != (tc.start != installed) || err != nil || f.state != installed || f.desktop.desktop != before || !slices.Equal(f.calls, tc.want) {
 			t.Fatalf("state %d calls %v err %v", tc.start, f.calls, err)
 		}
 		for stop := 1; stop <= len(tc.want); stop++ {
 			f := x200Fixture(tc.start)
 			f.failAt = stop
 			changed, err := f.run(t, "CONVERT X200\n")
-			if changed || err == nil || !slices.Equal(f.calls, tc.want[:stop]) || len(f.desktop.written) > 0 {
+			if changed || err == nil || !slices.Equal(f.calls, tc.want[:stop]) || f.desktop.reads > 0 {
 				t.Fatalf("continued after failure at %d in %d", stop, tc.start)
 			}
 		}
@@ -163,7 +165,7 @@ func TestX200ConversionAndResume(t *testing.T) {
 func TestX200RejectsDriftBeforeEveryChange(t *testing.T) {
 	// Before authorization, diversion, link, package, appearance and success.
 	for step, allowedCalls := range []int{0, 1, 2, 3, 4, 4} {
-		for _, what := range []string{"source", "weak", "lower", "digest", "state", "wallpaper", "missing"} {
+		for _, what := range []string{"source", "weak", "lower", "digest", "state", "wallpaper", "theme", "missing"} {
 			t.Run(fmt.Sprintf("%d-%s", step, what), func(t *testing.T) {
 				f := x200Fixture(fresh)
 				f.onRead = func(g *fakeX200) {
@@ -183,13 +185,15 @@ func TestX200RejectsDriftBeforeEveryChange(t *testing.T) {
 						g.state = 99
 					case "wallpaper":
 						g.appearance.wallpaper[0] = "changed"
+					case "theme":
+						g.appearance.icons = "changed"
 					case "missing":
 						g.profile = protection{}
 					}
 				}
 				changed, err := f.run(t, "CONVERT X200\n")
-				if changed || err == nil || len(f.calls) != allowedCalls || (step < 5 && len(f.desktop.written) != 0) {
-					t.Fatalf("calls %v, writes %v, err %v", f.calls, f.desktop.written, err)
+				if changed || err == nil || len(f.calls) != allowedCalls || (step < 5 && f.desktop.reads != 0) {
+					t.Fatalf("calls %v, settings reads %d, err %v", f.calls, f.desktop.reads, err)
 				}
 			})
 		}
@@ -211,7 +215,7 @@ func TestX200IncompleteEvidence(t *testing.T) {
 		case "state":
 			f.state = 42
 		case "settings":
-			f.desktop.failWrite = true
+			f.desktop.failRead = true
 		}
 		ops := f.actions()
 		if what == "inspect" {
@@ -219,7 +223,7 @@ func TestX200IncompleteEvidence(t *testing.T) {
 		}
 		var out bytes.Buffer
 		changed, err := f.x200Plan.convert(&term{out: &out}, strings.NewReader("CONVERT X200\n"), ops)
-		if changed || err == nil || (what != "settings" && len(f.calls) > 0) || len(f.desktop.written) > 0 {
+		if changed || err == nil || (what != "settings" && len(f.calls) > 0) {
 			t.Fatal(what, err)
 		}
 	}

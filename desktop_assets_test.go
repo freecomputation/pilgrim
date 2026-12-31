@@ -2,7 +2,6 @@
 package main
 
 import (
-	"encoding/xml"
 	"path"
 	"strings"
 	"testing"
@@ -14,9 +13,6 @@ func TestInstalledEntryPoints(t *testing.T) {
 		"workstation-installer": " welcome",
 		"system-coordinator":    " session",
 		"system-console":        "",
-		"desktop-hub":           "",
-		"desktop-terminal":      "",
-		"desktop-session":       " --session",
 	}
 	programs := make(map[string]bool)
 	entries := make(map[string]bool)
@@ -38,55 +34,39 @@ func TestInstalledEntryPoints(t *testing.T) {
 		}
 		entries[name] = true
 		text := "\n" + string(file.data)
-		binary := name
-		if name == "desktop-session" {
-			binary = "desktop-hub"
-			if !strings.Contains(text, "\nOnlyShowIn=MATE;\n") || !strings.Contains(text, "\nNoDisplay=true\n") {
-				t.Fatal("unexpected desktop-session scope")
-			}
+		if name == "system-coordinator" && (!strings.Contains(text, "\nOnlyShowIn=MATE;\n") || !strings.Contains(text, "\nNoDisplay=true\n")) {
+			t.Fatal("unexpected coordinator scope")
 		}
-		for _, line := range []string{"Name=" + name, "TryExec=/usr/bin/" + binary, "Exec=/usr/bin/" + binary + args} {
+		for _, line := range []string{"Name=" + name, "TryExec=/usr/bin/" + name, "Exec=/usr/bin/" + name + args} {
 			if strings.Count(text, "\n"+line+"\n") != 1 {
 				t.Fatalf("%s does not match %s", file.name, line)
 			}
 		}
-		if strings.HasPrefix(file.name, "/etc/xdg/autostart/") != (name == "system-coordinator" || name == "desktop-session") {
+		if strings.HasPrefix(file.name, "/etc/xdg/autostart/") != (name == "system-coordinator") {
 			t.Fatalf("unexpected startup behavior for %s", name)
 		}
 	}
-	if len(entries) != len(expected) || len(programs) != len(expected)-1 {
+	if len(entries) != len(expected) || len(programs) != len(expected) {
 		t.Fatal("incomplete workstation entry points")
 	}
 }
 
-func TestThemeDocuments(t *testing.T) {
-	files := fixtureFiles(t)
-	present := map[string]bool{}
-	for _, file := range files {
-		present[file.name] = true
-		if !strings.HasSuffix(file.name, ".svg") && !strings.HasSuffix(file.name, ".xml") {
-			continue
+func TestPreserveNativeDesktop(t *testing.T) {
+	for _, file := range fixtureFiles(t) {
+		for _, prefix := range []string{"/usr/share/icons/", "/usr/share/themes/", "/usr/share/backgrounds/",
+			"/usr/share/mate-background-properties/", "/usr/share/pixmaps/"} {
+			if strings.HasPrefix(file.name, prefix) {
+				t.Fatalf("unexpected appearance file %s", file.name)
+			}
 		}
-		var document struct{ XMLName xml.Name }
-		if err := xml.Unmarshal(file.data, &document); err != nil {
-			t.Fatalf("%s cannot be parsed: %v", file.name, err)
-		}
-		if strings.HasSuffix(file.name, ".svg") && document.XMLName.Local != "svg" {
-			t.Fatal("invalid SVG root", file.name)
+		if strings.Contains(file.name, "desktop-hub") || strings.Contains(file.name, "desktop-terminal") || strings.HasSuffix(file.name, ".css") ||
+			(strings.HasPrefix(file.name, "/etc/xdg/autostart/") && file.name != "/etc/xdg/autostart/system-coordinator.desktop") {
+			t.Fatalf("unexpected desktop integration %s", file.name)
 		}
 	}
-	registry := "/usr/share/mate-background-properties/trinity.xml"
-	if !present[registry] {
-		t.Fatal("missing backgrounds")
-	}
-	for _, file := range files {
-		if file.name == registry {
-			var entry struct {
-				Filename string `xml:"wallpaper>filename"`
-			}
-			if err := xml.Unmarshal(file.data, &entry); err != nil || !present[entry.Filename] {
-				t.Fatal("background reference", err)
-			}
+	for _, name := range required {
+		if name == "greybird-gtk-theme" || name == "trisquel-icon-theme" || name == "gir1.2-vte-2.91" {
+			t.Fatalf("unnecessary dependency %s", name)
 		}
 	}
 }
